@@ -72,7 +72,7 @@ jobs:
             adb shell svc wifi disable
             adb shell svc data disable
             gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest
-            adb exec-out run-as org.te4.android cat cache/te4-login-screen.png > "$RUNNER_TEMP/te4-login-screen.png"
+            adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png"
 
       - name: Upload offline game login screen
         if: always()
