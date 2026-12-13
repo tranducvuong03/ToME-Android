@@ -67,10 +67,10 @@ jobs:
           profile: pixel_2
           disable-animations: true
           disable-linux-hw-accel: false
+          working-directory: android
           script: |
             adb shell svc wifi disable
             adb shell svc data disable
-            cd android
             gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest
 
       - name: Build arm64 APK
