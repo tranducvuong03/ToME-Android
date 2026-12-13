@@ -1395,7 +1395,7 @@ public final class TE4Activity extends SDLActivity {
             }
         });
         Runnable showAction = null;
-        if (!keyboard) {
+        if (!keyboard && keycode != -1) {
             final Shortcut shortcut = new Shortcut(label, keycode);
             control.setContentDescription(
                     "Send " + label + "; hold to view its game action; cannot be deleted");
@@ -1405,6 +1405,8 @@ public final class TE4Activity extends SDLActivity {
                     showShortcutInfo(shortcut, false);
                 }
             };
+        } else if (!keyboard) {
+            control.setContentDescription("Send a right mouse click at the game cursor position");
         }
         attachDragHandle(control, shortcutBar, "shortcut_bar", false, true, showAction);
     }

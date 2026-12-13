@@ -62,11 +62,8 @@ Java_org_te4_android_TE4Activity_nativeSendRightClick(JNIEnv *env, jclass type)
 	(void)type;
 	if (!SDL_WasInit(SDL_INIT_EVENTS)) return;
 
-	SDL_Keymod previousMod = SDL_GetModState();
-	SDL_SetModState(KMOD_ALT);
-	pushMouseButtonEvent(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT);
-	pushMouseButtonEvent(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT);
-	SDL_SetModState(previousMod);
+	pushMouseButtonEvent(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_RIGHT);
+	pushMouseButtonEvent(SDL_MOUSEBUTTONUP, SDL_BUTTON_RIGHT);
 }
 
 JNIEXPORT void JNICALL
