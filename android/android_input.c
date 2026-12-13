@@ -14,6 +14,12 @@ static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
 	event.key.keysym.sym = keycode;
 	event.key.keysym.scancode = SDL_GetScancodeFromKey(keycode);
 	event.key.keysym.mod = SDL_GetModState();
+	if (keycode == SDLK_LESS || keycode == SDLK_GREATER)
+	{
+		event.key.keysym.scancode = keycode == SDLK_LESS
+			? SDL_SCANCODE_COMMA : SDL_SCANCODE_PERIOD;
+		event.key.keysym.mod = (SDL_Keymod)(event.key.keysym.mod | KMOD_SHIFT);
+	}
 	event.key.repeat = 0;
 
 	if (SDL_PushEvent(&event) < 0)
@@ -64,6 +70,17 @@ Java_org_te4_android_TE4Activity_nativeSendRightClick(JNIEnv *env, jclass type)
 
 	pushMouseButtonEvent(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_RIGHT);
 	pushMouseButtonEvent(SDL_MOUSEBUTTONUP, SDL_BUTTON_RIGHT);
+}
+
+JNIEXPORT void JNICALL
+Java_org_te4_android_TE4Activity_nativeSendLeftClick(JNIEnv *env, jclass type)
+{
+	(void)env;
+	(void)type;
+	if (!SDL_WasInit(SDL_INIT_EVENTS)) return;
+
+	pushMouseButtonEvent(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT);
+	pushMouseButtonEvent(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT);
 }
 
 JNIEXPORT void JNICALL

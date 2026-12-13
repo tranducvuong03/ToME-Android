@@ -63,6 +63,77 @@ module(..., package.seeall, class.inherit(engine.GameTurnBased, engine.interface
 
 core.game.setDlcButtonVisible(false)
 
+local originalMakeKeyString = KeyBind.makeKeyString
+local originalReceiveKey = KeyBind.receiveKey
+local mobileTextKeys = {
+	[" "] = {KeyBind._SPACE, 32, false},
+	["-"] = {KeyBind._MINUS, 45, false},
+	["="] = {KeyBind._EQUALS, 61, false},
+	["["] = {KeyBind._LEFTBRACKET, 91, false},
+	["]"] = {KeyBind._RIGHTBRACKET, 93, false},
+	["\\"] = {KeyBind._BACKSLASH, 92, false},
+	[";"] = {KeyBind._SEMICOLON, 59, false},
+	["'"] = {KeyBind._APOSTROPHE, 39, false},
+	["`"] = {KeyBind._GRAVE, 96, false},
+	[","] = {KeyBind._COMMA, 44, false},
+	["."] = {KeyBind._PERIOD, 46, false},
+	["/"] = {KeyBind._SLASH, 47, false},
+	["!"] = {KeyBind._1, 49, true},
+	["@"] = {KeyBind._2, 50, true},
+	["#"] = {KeyBind._3, 51, true},
+	["$"] = {KeyBind._4, 52, true},
+	["%"] = {KeyBind._5, 53, true},
+	["^"] = {KeyBind._6, 54, true},
+	["&"] = {KeyBind._7, 55, true},
+	["*"] = {KeyBind._8, 56, true},
+	["("] = {KeyBind._9, 57, true},
+	[")"] = {KeyBind._0, 48, true},
+	["_"] = {KeyBind._MINUS, 45, true},
+	["+"] = {KeyBind._EQUALS, 61, true},
+	["{"] = {KeyBind._LEFTBRACKET, 91, true},
+	["}"] = {KeyBind._RIGHTBRACKET, 93, true},
+	["|"] = {KeyBind._BACKSLASH, 92, true},
+	[":"] = {KeyBind._SEMICOLON, 59, true},
+	['"'] = {KeyBind._APOSTROPHE, 39, true},
+	["~"] = {KeyBind._GRAVE, 96, true},
+	["<"] = {KeyBind._COMMA, 44, true},
+	[">"] = {KeyBind._PERIOD, 46, true},
+	["?"] = {KeyBind._SLASH, 47, true},
+}
+for digit in string.gmatch("0123456789", ".") do
+	local scancode = digit == "0" and KeyBind._0 or KeyBind["_"..digit]
+	mobileTextKeys[digit] = {scancode, digit:byte(), false}
+end
+for letter in string.gmatch("abcdefghijklmnopqrstuvwxyz", ".") do
+	local scancode = KeyBind["_"..letter]
+	mobileTextKeys[letter] = {scancode, letter:byte(), false}
+	mobileTextKeys[letter:upper()] = {scancode, letter:byte(), true}
+end
+
+local function getMobileTextKey(sym, unicode)
+	if type(unicode) ~= "string" or #unicode ~= 1 then return nil end
+	local mapped = mobileTextKeys[unicode]
+	if mapped and (sym == 0 or sym == mapped[1]) then return mapped end
+end
+
+function KeyBind:makeKeyString(sym, ctrl, shift, alt, meta, unicode, key)
+	local mapped = getMobileTextKey(sym, unicode)
+	if mapped then
+		sym, key, shift = mapped[1], mapped[2], mapped[3]
+	end
+	return originalMakeKeyString(self, sym, ctrl, shift, alt, meta, unicode, key)
+end
+
+function KeyBind:receiveKey(sym, ctrl, shift, alt, meta, unicode, isup, key, ismouse)
+	local mapped = getMobileTextKey(sym, unicode)
+	if mapped then
+		return originalReceiveKey(self, mapped[1], ctrl, mapped[3], alt, meta,
+			nil, isup, mapped[2], false)
+	end
+	return originalReceiveKey(self, sym, ctrl, shift, alt, meta,
+		unicode, isup, key, ismouse)
+end
+
 -- Difficulty settings
 -- Adjustments handled in _M:loaded, _M:noStairsTime, NPC:addedToLevel, Actor::on_set_temporary_effect,
 -- data.damage_types (setDefaultProjector), GameState:zoneCheckBackupGuardian

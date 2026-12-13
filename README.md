@@ -30,20 +30,23 @@ Upstream: https://te4.org/download
 | Control | Effect |
 |---|---|
 | 8-direction pad | Move in the selected direction; diagonal directions use the numpad movement keys. Hold to repeat. |
-| `↵` at the center of the pad | Send Enter; confirm in menus and change levels while standing on stairs. |
+| `↵` at the center of the pad | Send Enter to confirm in menus. |
 | Hold the pad's center for half a second, then drag | Reposition the pad. Release to save its position for future launches. |
 | `PAD` | Show or hide the eight-way pad; the visibility choice is saved. |
 | `⌨` | Show or hide the on-screen keyboard. |
-| `ESC`, `TAB`, `g`, `i`, `p`, `r` | Send the corresponding game key. |
-| `RIGHT` | Send a right mouse click at the current game cursor position. |
+| `ESC`, `TAB`, `g`, `i`, `p`, `r`, `<`, `>` | Send the corresponding game key; `<` and `>` change levels while standing on stairs. |
+| `LEFT`, `RIGHT` | Send a left or right mouse click at the current game cursor position. |
 | Hold a fixed key without dragging | Show its assigned game action; fixed keys cannot be deleted. |
-| Shortcut bar | Shows up to 8 buttons at a time; swipe left or right to reach the rest. |
+| Shortcut bar | Shows up to 14 buttons at a time; swipe left or right to reach the rest. |
 | `BAR` | Show or hide the shortcut bar; hold and drag it to reposition it. |
 | `SAVE` | Open the save folder options; shown only in the main menu. |
 | `ADDONS` | Open the add-ons folder/import options; shown only in the main menu. |
 | Hold a built-in key on the shortcut bar, then drag | Reposition the shortcut bar. Release to save its position for future launches. |
 | `+` | Type and save a one-character shortcut using the on-screen keyboard. Saved shortcuts persist between launches. |
 | Hold a custom shortcut | Show its action from the game's Key bindings; use **Delete shortcut** in the dialog to remove it. |
+
+When assigning keys with the phone keyboard, shifted US-layout characters are
+saved as their physical key plus Shift (for example, `<` as Shift+Comma).
 
 ## Add-ons
 

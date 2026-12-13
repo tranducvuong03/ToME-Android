@@ -240,6 +240,7 @@ public final class TE4Activity extends SDLActivity {
 
     private static native void nativeSendKey(int keycode);
     private static native void nativeSendRightClick();
+    private static native void nativeSendLeftClick();
     private static native void nativeSetTextInput(boolean enabled);
     private static native boolean nativeRedirectLog(int fd);
 
@@ -249,6 +250,10 @@ public final class TE4Activity extends SDLActivity {
 
     void sendTouchRightClick() {
         nativeSendRightClick();
+    }
+
+    void sendTouchLeftClick() {
+        nativeSendLeftClick();
     }
 
     void setTouchTextInput(boolean enabled) {

@@ -232,13 +232,15 @@ final class TouchControls {
                     if (showKeyboard) SDLActivity.showTextInput(0, 0, 1, 1);
                 } else if (keycode == -1) {
                     activity.sendTouchRightClick();
+                } else if (keycode == -2) {
+                    activity.sendTouchLeftClick();
                 } else {
                     activity.sendTouchKey(keycode);
                 }
             }
         });
         Runnable showAction = null;
-        if (!keyboard && keycode != -1) {
+        if (!keyboard && keycode >= 0) {
             final Shortcut shortcut = new Shortcut(label, keycode);
             control.setContentDescription(
                     "Send " + label + "; hold to view its game action; cannot be deleted");
@@ -249,7 +251,9 @@ final class TouchControls {
                 }
             };
         } else if (!keyboard) {
-            control.setContentDescription("Send a right mouse click at the game cursor position");
+            control.setContentDescription(keycode == -1
+                    ? "Send a right mouse click at the game cursor position"
+                    : "Send a left mouse click at the game cursor position");
         }
         attachDragHandle(control, shortcutBar, "shortcut_bar", false, true, showAction);
     }
@@ -263,6 +267,9 @@ final class TouchControls {
         addControl(shortcutKeys, "i", 'i', false);
         addControl(shortcutKeys, "p", 'p', false);
         addControl(shortcutKeys, "r", 'r', false);
+        addControl(shortcutKeys, "<", '<', false);
+        addControl(shortcutKeys, ">", '>', false);
+        addControl(shortcutKeys, "LEFT", -2, false);
         addControl(shortcutKeys, "RIGHT", -1, false);
 
         for (final Shortcut shortcut : customShortcuts) {
@@ -736,6 +743,13 @@ final class TouchControls {
     }
 
     private boolean isShortcutBinding(String binding, int keycode) {
+        if (keycode == '<' && (binding.equals("sym:54:false:true:false:false")
+                || binding.equals("sym:_COMMA:false:true:false:false")
+                || binding.equals("sym:=44:false:true:false:false"))) return true;
+        if (keycode == '>' && (binding.equals("sym:55:false:true:false:false")
+                || binding.equals("sym:_PERIOD:false:true:false:false")
+                || binding.equals("sym:=46:false:true:false:false"))) return true;
+
         String key = null;
         if (binding.startsWith("sym:=")) {
             if (!binding.endsWith(":false:false:false:false")) return false;
