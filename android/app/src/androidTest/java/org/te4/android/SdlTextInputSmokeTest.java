@@ -71,13 +71,14 @@ public final class SdlTextInputSmokeTest {
             tapScreen(instrumentation, screenWidth, screenHeight, 0.319f, 0.294f);
             instrumentation.waitForIdleSync();
             SystemClock.sleep(1000);
+            Bitmap beforeInput = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(beforeInput);
+            saveScreenshot(context, beforeInput, "te4-login-screen.png");
 
             Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
             textEditField.setAccessible(true);
             final View textEdit = (View) textEditField.get(null);
-            assertNotNull(textEdit);
-            Bitmap beforeInput = instrumentation.getUiAutomation().takeScreenshot();
-            assertNotNull(beforeInput);
+            assertNotNull("Tapping Username did not create SDL's text input view", textEdit);
 
             final InputConnection[] connection = new InputConnection[1];
             instrumentation.runOnMainSync(new Runnable() {
@@ -86,7 +87,7 @@ public final class SdlTextInputSmokeTest {
                     connection[0] = textEdit.onCreateInputConnection(new EditorInfo());
                 }
             });
-            assertNotNull(connection[0]);
+            assertNotNull("SDL's text input view has no InputConnection", connection[0]);
 
             final String offlineText = "OfflineImeCheck42";
             final boolean[] committed = new boolean[1];
@@ -96,13 +97,14 @@ public final class SdlTextInputSmokeTest {
                     committed[0] = connection[0].commitText(offlineText, 1);
                 }
             });
-            assertTrue(committed[0]);
+            assertTrue("SDL rejected the dummy IME text", committed[0]);
             assertEquals(offlineText, connection[0]
                     .getTextBeforeCursor(offlineText.length(), 0).toString());
             SystemClock.sleep(1000);
 
             Bitmap afterInput = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(afterInput);
+            saveScreenshot(context, afterInput, "te4-login-screen-after-input.png");
             int changedPixels = countChangedPixels(beforeInput, afterInput,
                     Math.round(screenWidth * 0.281f),
                     Math.round(screenHeight * 0.285f),
@@ -110,7 +112,6 @@ public final class SdlTextInputSmokeTest {
                     Math.round(screenHeight * 0.306f));
             assertTrue("Committed text did not appear in the username field",
                     changedPixels > 20);
-            saveScreenshot(context, afterInput);
             beforeInput.recycle();
             afterInput.recycle();
         } finally {
@@ -134,9 +135,10 @@ public final class SdlTextInputSmokeTest {
         return changed;
     }
 
-    private static void saveScreenshot(Context context, Bitmap screenshot) throws Exception {
+    private static void saveScreenshot(Context context, Bitmap screenshot, String fileName)
+            throws Exception {
         ContentValues screenshotValues = new ContentValues();
-        screenshotValues.put(MediaStore.Downloads.DISPLAY_NAME, "te4-login-screen.png");
+        screenshotValues.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
         screenshotValues.put(MediaStore.Downloads.MIME_TYPE, "image/png");
         screenshotValues.put(MediaStore.Downloads.RELATIVE_PATH,
                 Environment.DIRECTORY_DOWNLOADS);

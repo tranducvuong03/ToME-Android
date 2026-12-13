@@ -71,15 +71,19 @@ jobs:
           script: |
             adb shell svc wifi disable
             adb shell svc data disable
+            set +e
             gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest
-            adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png"
+            test_status=$?
+            adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png" || true
+            adb pull /sdcard/Download/te4-login-screen-after-input.png "$RUNNER_TEMP/te4-login-screen-after-input.png" || true
+            exit "$test_status"
 
       - name: Upload offline game login screen
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: te4-offline-login-screen
-          path: ${{ runner.temp }}/te4-login-screen.png
+          path: ${{ runner.temp }}/te4-login-screen*.png
           if-no-files-found: warn
 
       - name: Build arm64 APK
