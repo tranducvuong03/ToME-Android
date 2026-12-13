@@ -175,6 +175,11 @@ public final class SdlTextInputSmokeTest {
         sendTouchKey(activity, SDLK_RETURN);
         SystemClock.sleep(500);
 
+        Bitmap keyBindingCaptureDialog = instrumentation.getUiAutomation().takeScreenshot();
+        assertNotNull(keyBindingCaptureDialog);
+        saveScreenshot(context, keyBindingCaptureDialog, "te4-keybindings-capture-dialog.png");
+        keyBindingCaptureDialog.recycle();
+
         instrumentation.runOnMainSync(new Runnable() {
             @Override
             public void run() {

@@ -72,7 +72,7 @@ jobs:
             adb shell cmd connectivity airplane-mode enable
             adb shell svc wifi disable
             adb shell svc data disable
-            set +e; gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest; test_status=$?; adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png" || true; adb pull /sdcard/Download/te4-login-screen-after-input.png "$RUNNER_TEMP/te4-login-screen-after-input.png" || true; adb pull /sdcard/Download/te4-keybindings-after-less.png "$RUNNER_TEMP/te4-keybindings-after-less.png" || true; adb pull "/sdcard/Download/Tales of Maj'Eyal/te4_log.txt" "$RUNNER_TEMP/te4_log.txt" || true; exit "$test_status"
+            set +e; gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest; test_status=$?; adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png" || true; adb pull /sdcard/Download/te4-login-screen-after-input.png "$RUNNER_TEMP/te4-login-screen-after-input.png" || true; adb pull /sdcard/Download/te4-keybindings-capture-dialog.png "$RUNNER_TEMP/te4-keybindings-capture-dialog.png" || true; adb pull /sdcard/Download/te4-keybindings-after-less.png "$RUNNER_TEMP/te4-keybindings-after-less.png" || true; adb pull "/sdcard/Download/Tales of Maj'Eyal/te4_log.txt" "$RUNNER_TEMP/te4_log.txt" || true; exit "$test_status"
 
       - name: Upload offline Android UI screenshots and log
         if: always()
@@ -81,6 +81,7 @@ jobs:
           name: te4-offline-game-ui-smoke
           path: |
             ${{ runner.temp }}/te4-login-screen*.png
+            ${{ runner.temp }}/te4-keybindings-capture-dialog.png
             ${{ runner.temp }}/te4-keybindings-after-less.png
             ${{ runner.temp }}/te4_log.txt
           if-no-files-found: warn
