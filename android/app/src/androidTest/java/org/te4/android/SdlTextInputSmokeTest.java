@@ -77,6 +77,13 @@ public final class SdlTextInputSmokeTest {
             assertNotNull(nativeThreadField.get(null));
 
             dismissFullScreenPrompt(instrumentation);
+            Bitmap welcomeDialog = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(welcomeDialog);
+            int startupWidth = welcomeDialog.getWidth();
+            int startupHeight = welcomeDialog.getHeight();
+            welcomeDialog.recycle();
+            tapScreen(instrumentation, startupWidth, startupHeight, 0.68f, 0.675f);
+            SystemClock.sleep(1000);
             verifyTouchControls(instrumentation, activity);
             verifyKeyBindingsCaptureLess(instrumentation, activity, context);
 
