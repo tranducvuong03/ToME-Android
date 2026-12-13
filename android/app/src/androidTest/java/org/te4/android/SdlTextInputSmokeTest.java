@@ -77,6 +77,7 @@ public final class SdlTextInputSmokeTest {
             assertNotNull(nativeThreadField.get(null));
 
             dismissFullScreenPrompt(instrumentation);
+            saveUiScreenshot(context, instrumentation, "te4-startup-before-key-nav.png");
             Bitmap welcomeDialog = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(welcomeDialog);
             int startupWidth = welcomeDialog.getWidth();
@@ -84,6 +85,7 @@ public final class SdlTextInputSmokeTest {
             welcomeDialog.recycle();
             tapScreen(instrumentation, startupWidth, startupHeight, 0.68f, 0.675f);
             SystemClock.sleep(1000);
+            saveUiScreenshot(context, instrumentation, "te4-startup-after-welcome.png");
             verifyTouchControls(instrumentation, activity);
             verifyKeyBindingsCaptureLess(instrumentation, activity, context);
 
@@ -173,9 +175,11 @@ public final class SdlTextInputSmokeTest {
         for (int i = 0; i < 3; i++) sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RETURN);
         SystemClock.sleep(700);
+        saveUiScreenshot(context, instrumentation, "te4-keybindings-after-options.png");
         sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RETURN);
         SystemClock.sleep(1000);
+        saveUiScreenshot(context, instrumentation, "te4-keybindings-table.png");
         sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RIGHT);
@@ -417,6 +421,14 @@ public final class SdlTextInputSmokeTest {
             assertNotNull(stream);
             assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream));
         }
+    }
+
+    private static void saveUiScreenshot(Context context,
+            android.app.Instrumentation instrumentation, String fileName) throws Exception {
+        Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
+        assertNotNull(screenshot);
+        saveScreenshot(context, screenshot, fileName);
+        screenshot.recycle();
     }
 
     private static boolean waitForShiftedCommaEvent(Context context) throws Exception {
