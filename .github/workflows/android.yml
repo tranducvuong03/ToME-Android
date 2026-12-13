@@ -58,7 +58,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run offline SDL text input smoke test
+      - name: Run offline Android UI smoke tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -72,6 +72,15 @@ jobs:
             adb shell svc wifi disable
             adb shell svc data disable
             gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest
+            adb exec-out run-as org.te4.android.test cat files/te4-login-screen.png > "$RUNNER_TEMP/te4-login-screen.png"
+
+      - name: Upload offline game login screen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: te4-offline-login-screen
+          path: ${{ runner.temp }}/te4-login-screen.png
+          if-no-files-found: warn
 
       - name: Build arm64 APK
         working-directory: android
