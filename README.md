@@ -42,7 +42,6 @@ Upstream: https://te4.org/download
 | Hold a fixed key without dragging | Show its assigned game action; fixed keys cannot be deleted. |
 | Shortcut bar | Shows up to 10 game keys at a time; swipe left or right to reach the rest. |
 | `BAR` | Show or hide the shortcut bar. |
-| `PAD` | Show or hide the eight-direction pad. |
 | `SAVE` | Open the save folder options; shown only in the main menu. |
 | `ADDONS` | Open the add-ons folder/import options; shown only in the main menu. |
 | Hold a built-in key on the shortcut bar, then drag | Reposition the shortcut bar. Release to save its position for future launches. |
@@ -51,6 +50,7 @@ Upstream: https://te4.org/download
 | `+` | Type and save a one-character shortcut using the on-screen keyboard. Saved shortcuts persist between launches. |
 | Hold a custom shortcut | Show its action from the game's Key bindings; use **Delete shortcut** in the dialog to remove it. |
 
+Shifted punctuation assigned with the phone keyboard is saved as the entered character, such as `<`.
 
 ## Add-ons
 
