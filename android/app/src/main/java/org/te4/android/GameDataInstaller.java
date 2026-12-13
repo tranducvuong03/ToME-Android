@@ -15,7 +15,7 @@ final class GameDataInstaller {
     private static final String DATA_INSTALLED_MARKER = ".te4-data-installed";
     private static final String DATA_INSTALL_ERROR_MARKER = ".te4-data-install-error";
     private static final String GAME_ARCHIVE_UPDATE_MARKER =
-            ".te4-game-archives-update-v8";
+            ".te4-game-archives-update-v9";
 
     private final Context context;
 
