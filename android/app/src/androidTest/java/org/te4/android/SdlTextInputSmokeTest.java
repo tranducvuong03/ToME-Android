@@ -60,7 +60,7 @@ public final class SdlTextInputSmokeTest {
 
         Intent intent = new Intent(context, TE4Activity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        final Activity activity = instrumentation.startActivitySync(intent);
+        final TE4Activity activity = (TE4Activity) instrumentation.startActivitySync(intent);
         try {
             Field gameDataReadyField = TE4Activity.class.getDeclaredField("gameDataReady");
             gameDataReadyField.setAccessible(true);
