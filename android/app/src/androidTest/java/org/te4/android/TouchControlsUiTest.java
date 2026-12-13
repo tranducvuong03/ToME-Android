@@ -14,8 +14,11 @@ import android.widget.TextView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.libsdl.app.SDLActivity;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.lang.reflect.Field;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -32,12 +35,26 @@ public final class TouchControlsUiTest {
         assertTrue(context.getSharedPreferences("te4_controls", Context.MODE_PRIVATE).edit()
                 .putBoolean("control_toolbar_expanded", false)
                 .putBoolean("mouse_buttons_visible", true)
+                .putBoolean("initial_storage_picker_skipped", true)
                 .commit());
 
         Intent intent = new Intent(context, TE4Activity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         final Activity activity = instrumentation.startActivitySync(intent);
         try {
+            Field gameDataReadyField = TE4Activity.class.getDeclaredField("gameDataReady");
+            gameDataReadyField.setAccessible(true);
+            Field nativeThreadField = SDLActivity.class.getDeclaredField("mSDLThread");
+            nativeThreadField.setAccessible(true);
+            long startupDeadline = SystemClock.uptimeMillis() + 120_000;
+            while (SystemClock.uptimeMillis() < startupDeadline
+                    && (!gameDataReadyField.getBoolean(activity)
+                    || nativeThreadField.get(null) == null)) {
+                SystemClock.sleep(250);
+            }
+            assertTrue("Game data did not finish installing",
+                    gameDataReadyField.getBoolean(activity));
+            assertNotNull("SDL did not start", nativeThreadField.get(null));
             instrumentation.waitForIdleSync();
             FrameLayout root = activity.findViewById(android.R.id.content);
             HorizontalScrollView shortcutBar = (HorizontalScrollView) findByDescription(root,
