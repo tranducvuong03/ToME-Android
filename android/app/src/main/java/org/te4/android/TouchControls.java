@@ -654,6 +654,8 @@ final class TouchControls {
                 actions);
         readKeyBindingArchive(new File(activity.getFilesDir(), "game/modules/tome-1.7.6.team"),
                 actions);
+        readKeyBindingArchive(new File(activity.getFilesDir(),
+                "game/addons/tome-android-port.teaa"), actions);
         return actions;
     }
 
@@ -670,7 +672,8 @@ final class TouchControls {
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
                 if (entry.isDirectory()
-                        || !entry.getName().matches("data/keybinds/[^/]+\\.lua")) {
+                        || !entry.getName().matches(
+                                "(?:overload/)?data/keybinds/[^/]+\\.lua")) {
                     continue;
                 }
 

@@ -50,12 +50,22 @@ android {
     }
 }
 
+tasks.register("packageAndroidPortAddon", Zip) {
+    archiveFileName = "tome-android-port.teaa"
+    destinationDirectory = layout.buildDirectory.dir("generated/te4Addon")
+    from(new File(engineRoot, "android/port-addon"))
+}
+
 tasks.register("stageEngineAssets", Sync) {
     from(new File(engineRoot, "bootstrap")) {
         into "bootstrap"
     }
     from(new File(engineRoot, "game")) {
         into "game"
+    }
+    dependsOn(tasks.named("packageAndroidPortAddon"))
+    from(tasks.named("packageAndroidPortAddon")) {
+        into "game/addons"
     }
     into generatedAssets
 }

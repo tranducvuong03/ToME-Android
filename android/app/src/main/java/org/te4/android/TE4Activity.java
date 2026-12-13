@@ -59,7 +59,7 @@ public final class TE4Activity extends SDLActivity {
     private static final String SAVE_SYNC_READY_MARKER = ".te4-save-sync-ready";
     private static final String SAVE_SYNC_ERROR_MARKER = ".te4-save-sync-error";
     private static final String GAME_ARCHIVE_UPDATE_MARKER =
-            ".te4-game-archives-update-v7";
+            ".te4-game-archives-update-v8";
 
     private TextView installStatus;
     private TouchControls touchControls;
@@ -1110,6 +1110,12 @@ public final class TE4Activity extends SDLActivity {
         replaceBundledAsset("game/modules/tome-1.7.6.team",
                 new File(getFilesDir(), "game/modules/tome-1.7.6.team"),
                 "tome-1.7.6.team.tmp");
+        replaceBundledAsset("game/modules/tome-1.7.6-gfx.team",
+                new File(getFilesDir(), "game/modules/tome-1.7.6-gfx.team"),
+                "tome-1.7.6-gfx.team.tmp");
+        replaceBundledAsset("game/addons/tome-android-port.teaa",
+                new File(getFilesDir(), "game/addons/tome-android-port.teaa"),
+                "tome-android-port.teaa.tmp");
         replaceBundledAsset("game/profile-thread/init.lua",
                 new File(getFilesDir(), "game/profile-thread/init.lua"),
                 "profile-thread-init.lua.tmp");

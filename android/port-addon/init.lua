@@ -1,0 +1,9 @@
+long_name = "Android Port Compatibility"
+short_name = "android-port"
+for_module = "tome"
+version = {1,7,6}
+addon_version = {1,0,0}
+weight = 100
+author = {"ToME-Android"}
+description = "Android compatibility overrides kept separate from the upstream game archives."
+overload = true
