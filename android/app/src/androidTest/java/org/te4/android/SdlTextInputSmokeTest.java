@@ -24,6 +24,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
@@ -35,6 +37,10 @@ import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public final class SdlTextInputSmokeTest {
+    private static final int SDLK_DOWN = 1073741905;
+    private static final int SDLK_RIGHT = 1073741903;
+    private static final int SDLK_RETURN = 13;
+
     @Test
     public void imeShiftedPunctuationReachesSdlWithShiftModifier() throws Exception {
         android.app.Instrumentation instrumentation =
@@ -137,6 +143,138 @@ public final class SdlTextInputSmokeTest {
                     activity.finish();
                 }
             });
+        }
+    }
+
+    @Test
+    public void keyBindingsCaptureLessAsUnicodeFromIme() throws Exception {
+        android.app.Instrumentation instrumentation =
+                InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        assertTrue(context.getSharedPreferences("te4_controls", Context.MODE_PRIVATE).edit()
+                .putBoolean("initial_storage_picker_skipped", true)
+                .commit());
+
+        Intent intent = new Intent(context, TE4Activity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        final Activity activity = instrumentation.startActivitySync(intent);
+        try {
+            Field gameDataReadyField = TE4Activity.class.getDeclaredField("gameDataReady");
+            gameDataReadyField.setAccessible(true);
+            Field nativeThreadField = SDLActivity.class.getDeclaredField("mSDLThread");
+            nativeThreadField.setAccessible(true);
+            long startupDeadline = SystemClock.uptimeMillis() + 120_000;
+            while (SystemClock.uptimeMillis() < startupDeadline
+                    && (!gameDataReadyField.getBoolean(activity)
+                    || nativeThreadField.get(null) == null)) {
+                SystemClock.sleep(250);
+            }
+            assertTrue(gameDataReadyField.getBoolean(activity));
+            assertNotNull(nativeThreadField.get(null));
+            dismissFullScreenPrompt(instrumentation);
+            SystemClock.sleep(3000);
+
+            String logBefore = readPublicLog(context);
+            for (int i = 0; i < 3; i++) sendTouchKey(activity, SDLK_DOWN);
+            sendTouchKey(activity, SDLK_RETURN);
+            SystemClock.sleep(700);
+            sendTouchKey(activity, SDLK_DOWN);
+            sendTouchKey(activity, SDLK_RETURN);
+            SystemClock.sleep(1000);
+            sendTouchKey(activity, SDLK_DOWN);
+            sendTouchKey(activity, SDLK_DOWN);
+            sendTouchKey(activity, SDLK_RIGHT);
+            sendTouchKey(activity, SDLK_RETURN);
+            SystemClock.sleep(500);
+
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    activity.setTouchTextInput(true);
+                    SDLActivity.showTextInput(0, 0, 1, 1);
+                }
+            });
+            Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
+            textEditField.setAccessible(true);
+            final View textEdit = (View) textEditField.get(null);
+            assertNotNull("SDL did not create its text input view", textEdit);
+            final InputConnection[] connection = new InputConnection[1];
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    connection[0] = textEdit.onCreateInputConnection(new EditorInfo());
+                }
+            });
+            assertNotNull("SDL's text input view has no InputConnection", connection[0]);
+            final boolean[] committed = new boolean[1];
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    committed[0] = connection[0].commitText("<", 1);
+                }
+            });
+            assertTrue("SDL rejected the < key from the IME", committed[0]);
+            SystemClock.sleep(1000);
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    activity.setTouchTextInput(false);
+                }
+            });
+
+            String logAfterBinding = waitForKeyBindingLog(context, logBefore);
+            String newLog = logAfterBinding.substring(Math.min(logBefore.length(),
+                    logAfterBinding.length()));
+            assertTrue("The IME event did not include Shift+Comma",
+                    newLog.contains("Android key snapshot scancode=54 shift=1"));
+            assertTrue("Key Bindings did not save the entered character as uni:<",
+                    newLog.contains("to uni:<"));
+
+            Bitmap keyBindingsScreen = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(keyBindingsScreen);
+            saveScreenshot(context, keyBindingsScreen, "te4-keybindings-after-less.png");
+            keyBindingsScreen.recycle();
+
+            sendTouchKey(activity, 27);
+            SystemClock.sleep(500);
+            File remapFile = new File(context.getFilesDir(),
+                    ".t-engine/4.0/tome/keybinds2.cfg");
+            assertTrue("Key Bindings did not save the new binding", remapFile.isFile());
+            assertTrue("Saved binding does not preserve <", readUtf8(remapFile).contains("uni:<"));
+        } finally {
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    activity.finish();
+                }
+            });
+        }
+    }
+
+    private static void sendTouchKey(TE4Activity activity, int keycode) {
+        activity.sendTouchKey(keycode);
+        SystemClock.sleep(250);
+    }
+
+    private static String waitForKeyBindingLog(Context context, String initialLog)
+            throws Exception {
+        long deadline = SystemClock.uptimeMillis() + 10_000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            String log = readPublicLog(context);
+            String addedLog = log.substring(Math.min(initialLog.length(), log.length()));
+            if (addedLog.contains("to uni:<")) return log;
+            SystemClock.sleep(250);
+        }
+        return readPublicLog(context);
+    }
+
+    private static String readUtf8(File file) throws Exception {
+        try (InputStream input = new FileInputStream(file);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            return output.toString(StandardCharsets.UTF_8.name());
         }
     }
 
