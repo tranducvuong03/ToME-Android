@@ -68,28 +68,16 @@ public final class SdlTextInputSmokeTest {
             SystemClock.sleep(3000);
             tapScreen(instrumentation, screenWidth, screenHeight, 0.414f, 0.674f);
             SystemClock.sleep(5000);
-            Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
-            assertNotNull(screenshot);
-            ContentValues screenshotValues = new ContentValues();
-            screenshotValues.put(MediaStore.Downloads.DISPLAY_NAME, "te4-login-screen.png");
-            screenshotValues.put(MediaStore.Downloads.MIME_TYPE, "image/png");
-            screenshotValues.put(MediaStore.Downloads.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS);
-            Uri screenshotUri = context.getContentResolver().insert(
-                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, screenshotValues);
-            assertNotNull(screenshotUri);
-            try (OutputStream stream = context.getContentResolver().openOutputStream(screenshotUri)) {
-                assertNotNull(stream);
-                assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream));
-            }
-
-            assertTrue(SDLActivity.showTextInput(0, 0, 1, 1));
+            tapScreen(instrumentation, screenWidth, screenHeight, 0.319f, 0.294f);
             instrumentation.waitForIdleSync();
+            SystemClock.sleep(1000);
 
             Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
             textEditField.setAccessible(true);
             final View textEdit = (View) textEditField.get(null);
             assertNotNull(textEdit);
+            Bitmap beforeInput = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(beforeInput);
 
             final InputConnection[] connection = new InputConnection[1];
             instrumentation.runOnMainSync(new Runnable() {
@@ -111,6 +99,20 @@ public final class SdlTextInputSmokeTest {
             assertTrue(committed[0]);
             assertEquals(offlineText, connection[0]
                     .getTextBeforeCursor(offlineText.length(), 0).toString());
+            SystemClock.sleep(1000);
+
+            Bitmap afterInput = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(afterInput);
+            int changedPixels = countChangedPixels(beforeInput, afterInput,
+                    Math.round(screenWidth * 0.281f),
+                    Math.round(screenHeight * 0.285f),
+                    Math.round(screenWidth * 0.358f),
+                    Math.round(screenHeight * 0.306f));
+            assertTrue("Committed text did not appear in the username field",
+                    changedPixels > 20);
+            saveScreenshot(context, afterInput);
+            beforeInput.recycle();
+            afterInput.recycle();
         } finally {
             instrumentation.runOnMainSync(new Runnable() {
                 @Override
@@ -118,6 +120,32 @@ public final class SdlTextInputSmokeTest {
                     activity.finish();
                 }
             });
+        }
+    }
+
+    private static int countChangedPixels(Bitmap before, Bitmap after,
+            int left, int top, int right, int bottom) {
+        int changed = 0;
+        for (int y = top; y < bottom; y++) {
+            for (int x = left; x < right; x++) {
+                if (before.getPixel(x, y) != after.getPixel(x, y)) changed++;
+            }
+        }
+        return changed;
+    }
+
+    private static void saveScreenshot(Context context, Bitmap screenshot) throws Exception {
+        ContentValues screenshotValues = new ContentValues();
+        screenshotValues.put(MediaStore.Downloads.DISPLAY_NAME, "te4-login-screen.png");
+        screenshotValues.put(MediaStore.Downloads.MIME_TYPE, "image/png");
+        screenshotValues.put(MediaStore.Downloads.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS);
+        Uri screenshotUri = context.getContentResolver().insert(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, screenshotValues);
+        assertNotNull(screenshotUri);
+        try (OutputStream stream = context.getContentResolver().openOutputStream(screenshotUri)) {
+            assertNotNull(stream);
+            assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream));
         }
     }
 
