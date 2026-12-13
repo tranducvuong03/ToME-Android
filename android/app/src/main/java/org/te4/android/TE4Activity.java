@@ -353,6 +353,7 @@ public final class TE4Activity extends SDLActivity {
     }
 
     private static native void nativeSendKey(int keycode);
+    private static native void nativeSendRightClick();
     private static native void nativeSetTextInput(boolean enabled);
     private static native boolean nativeRedirectLog(int fd);
 
@@ -1386,6 +1387,8 @@ public final class TE4Activity extends SDLActivity {
                     boolean showKeyboard = !SDLActivity.isScreenKeyboardShown();
                     nativeSetTextInput(showKeyboard);
                     if (showKeyboard) SDLActivity.showTextInput(0, 0, 1, 1);
+                } else if (keycode == -1) {
+                    nativeSendRightClick();
                 } else {
                     nativeSendKey(keycode);
                 }
@@ -1415,6 +1418,7 @@ public final class TE4Activity extends SDLActivity {
         addControl(shortcutKeys, "i", 'i', false);
         addControl(shortcutKeys, "p", 'p', false);
         addControl(shortcutKeys, "r", 'r', false);
+        addControl(shortcutKeys, "RIGHT", -1, false);
 
         for (final Shortcut shortcut : customShortcuts) {
             TextView control = makeControl(shortcut.label);

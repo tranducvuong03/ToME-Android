@@ -22,6 +22,28 @@ static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
 	}
 }
 
+static void pushMouseButtonEvent(Uint32 type, Uint8 button)
+{
+	extern int mousex;
+	extern int mousey;
+	extern float screen_zoom;
+
+	SDL_Event event;
+	SDL_zero(event);
+	event.type = type;
+	event.button.type = type;
+	event.button.button = button;
+	event.button.state = (type == SDL_MOUSEBUTTONDOWN) ? SDL_PRESSED : SDL_RELEASED;
+	event.button.x = (Sint32)(mousex * screen_zoom);
+	event.button.y = (Sint32)(mousey * screen_zoom);
+	event.button.clicks = 1;
+
+	if (SDL_PushEvent(&event) < 0)
+	{
+		fprintf(stderr, "Could not queue Android virtual mouse button: %s\n", SDL_GetError());
+	}
+}
+
 JNIEXPORT void JNICALL
 Java_org_te4_android_TE4Activity_nativeSendKey(JNIEnv *env, jclass type, jint keycode)
 {
@@ -31,6 +53,20 @@ Java_org_te4_android_TE4Activity_nativeSendKey(JNIEnv *env, jclass type, jint ke
 
 	pushKeyEvent(SDL_KEYDOWN, (SDL_Keycode)keycode);
 	pushKeyEvent(SDL_KEYUP, (SDL_Keycode)keycode);
+}
+
+JNIEXPORT void JNICALL
+Java_org_te4_android_TE4Activity_nativeSendRightClick(JNIEnv *env, jclass type)
+{
+	(void)env;
+	(void)type;
+	if (!SDL_WasInit(SDL_INIT_EVENTS)) return;
+
+	SDL_Keymod previousMod = SDL_GetModState();
+	SDL_SetModState(KMOD_ALT);
+	pushMouseButtonEvent(SDL_MOUSEBUTTONDOWN, SDL_BUTTON_LEFT);
+	pushMouseButtonEvent(SDL_MOUSEBUTTONUP, SDL_BUTTON_LEFT);
+	SDL_SetModState(previousMod);
 }
 
 JNIEXPORT void JNICALL

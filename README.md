@@ -35,6 +35,7 @@ Upstream: https://te4.org/download
 | `PAD` | Show or hide the eight-way pad; the visibility choice is saved. |
 | `⌨` | Show or hide the on-screen keyboard. |
 | `ESC`, `TAB`, `g`, `i`, `p`, `r` | Send the corresponding game key. |
+| `RIGHT` | Send a right mouse click at the current game cursor position. |
 | Hold a fixed key without dragging | Show its assigned game action; fixed keys cannot be deleted. |
 | Shortcut bar | Shows up to 8 buttons at a time; swipe left or right to reach the rest. |
 | `BAR` | Show or hide the shortcut bar; hold and drag it to reposition it. |
