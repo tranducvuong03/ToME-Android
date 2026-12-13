@@ -80,8 +80,6 @@ public final class SdlTextInputSmokeTest {
             int screenHeight = startup.getHeight();
             saveScreenshot(context, startup, "te4-startup-before-key-nav.png");
             startup.recycle();
-            tapScreen(instrumentation, screenWidth, screenHeight, 0.76f, 0.46f);
-            SystemClock.sleep(1000);
             tapScreen(instrumentation, screenWidth, screenHeight, 0.414f, 0.674f);
             SystemClock.sleep(1000);
             saveUiScreenshot(context, instrumentation, "te4-startup-after-welcome.png");
@@ -157,7 +155,8 @@ public final class SdlTextInputSmokeTest {
 
         String logBefore = readPublicLog(context);
         sendTouchKey(activity, 27);
-        for (int i = 0; i < 7; i++) sendTouchKey(activity, SDLK_DOWN);
+        saveUiScreenshot(context, instrumentation, "te4-game-menu.png");
+        for (int i = 0; i < 6; i++) sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RETURN);
         SystemClock.sleep(1000);
         saveUiScreenshot(context, instrumentation, "te4-keybindings-table.png");
