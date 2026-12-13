@@ -10,6 +10,8 @@ import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
@@ -56,6 +58,7 @@ public final class SdlTextInputSmokeTest {
             assertTrue(gameDataReadyField.getBoolean(activity));
             assertNotNull(nativeThreadField.get(null));
 
+            dismissFullScreenPrompt(instrumentation);
             SystemClock.sleep(5000);
             Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(screenshot);
@@ -108,5 +111,30 @@ public final class SdlTextInputSmokeTest {
                 }
             });
         }
+    }
+
+    private static void dismissFullScreenPrompt(
+            android.app.Instrumentation instrumentation) {
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            for (AccessibilityWindowInfo window :
+                    instrumentation.getUiAutomation().getWindows()) {
+                AccessibilityNodeInfo root = window.getRoot();
+                if (clickText(root, "Got it")) return;
+            }
+            SystemClock.sleep(250);
+        }
+    }
+
+    private static boolean clickText(AccessibilityNodeInfo node, String text) {
+        if (node == null) return false;
+        CharSequence nodeText = node.getText();
+        if (nodeText != null && text.contentEquals(nodeText)) {
+            return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (clickText(node.getChild(i), text)) return true;
+        }
+        return false;
     }
 }
