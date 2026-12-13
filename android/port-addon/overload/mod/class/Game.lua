@@ -110,6 +110,11 @@ for letter in string.gmatch("abcdefghijklmnopqrstuvwxyz", ".") do
 	mobileTextKeys[letter:upper()] = {scancode, letter:byte(), true}
 end
 
+local shiftedMobileTextKeys = {}
+for character, mapped in pairs(mobileTextKeys) do
+	if mapped[3] then shiftedMobileTextKeys[mapped[1]] = character end
+end
+
 local function getMobileTextKey(sym, unicode)
 	if type(unicode) ~= "string" or #unicode ~= 1 then return nil end
 	local mapped = mobileTextKeys[unicode]
@@ -118,6 +123,13 @@ end
 
 function KeyBind:makeKeyString(sym, ctrl, shift, alt, meta, unicode, key)
 	local mapped = getMobileTextKey(sym, unicode)
+	local character = mapped and mapped[3] and unicode
+		or shift and shiftedMobileTextKeys[sym]
+	if character and not ctrl and not alt and not meta then
+		local physical, keycode = originalMakeKeyString(self, mapped and mapped[1] or sym,
+			ctrl, true, alt, meta, nil, key or (mapped and mapped[2]))
+		return "uni:"..character, physical, keycode
+	end
 	if mapped then
 		sym, key, shift = mapped[1], mapped[2], mapped[3]
 	end

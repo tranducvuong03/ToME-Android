@@ -117,6 +117,12 @@ public final class TE4Activity extends SDLActivity {
     }
 
     @Override
+    protected void onPause() {
+        if (touchControls != null) touchControls.clearTouchModifiers();
+        super.onPause();
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         int actionIndex = event.getActionIndex();
@@ -239,6 +245,7 @@ public final class TE4Activity extends SDLActivity {
     }
 
     private static native void nativeSendKey(int keycode);
+    private static native void nativeSetTouchModifiers(boolean control, boolean shift);
     private static native void nativeSendRightClick();
     private static native void nativeSendLeftClick();
     private static native void nativeSetTextInput(boolean enabled);
@@ -246,6 +253,10 @@ public final class TE4Activity extends SDLActivity {
 
     void sendTouchKey(int keycode) {
         nativeSendKey(keycode);
+    }
+
+    void setTouchModifiers(boolean control, boolean shift) {
+        nativeSetTouchModifiers(control, shift);
     }
 
     void sendTouchRightClick() {

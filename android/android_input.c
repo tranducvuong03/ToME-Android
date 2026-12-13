@@ -2,7 +2,10 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <SDL.h>
+#include <SDL_atomic.h>
 #include <SDL_system.h>
+
+static SDL_atomic_t touchModifierState = { 0 };
 
 static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
 {
@@ -13,7 +16,8 @@ static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
 	event.key.state = (type == SDL_KEYDOWN) ? SDL_PRESSED : SDL_RELEASED;
 	event.key.keysym.sym = keycode;
 	event.key.keysym.scancode = SDL_GetScancodeFromKey(keycode);
-	event.key.keysym.mod = SDL_GetModState();
+	event.key.keysym.mod = (SDL_Keymod)(
+		SDL_GetModState() | SDL_AtomicGet(&touchModifierState));
 	if (keycode == SDLK_LESS || keycode == SDLK_GREATER)
 	{
 		event.key.keysym.scancode = keycode == SDLK_LESS
@@ -48,6 +52,18 @@ static void pushMouseButtonEvent(Uint32 type, Uint8 button)
 	{
 		fprintf(stderr, "Could not queue Android virtual mouse button: %s\n", SDL_GetError());
 	}
+}
+
+JNIEXPORT void JNICALL
+Java_org_te4_android_TE4Activity_nativeSetTouchModifiers(
+	JNIEnv *env, jclass type, jboolean control, jboolean shift)
+{
+	(void)env;
+	(void)type;
+	SDL_Keymod modifiers = KMOD_NONE;
+	if (control) modifiers = (SDL_Keymod)(modifiers | KMOD_CTRL);
+	if (shift) modifiers = (SDL_Keymod)(modifiers | KMOD_SHIFT);
+	SDL_AtomicSet(&touchModifierState, modifiers);
 }
 
 JNIEXPORT void JNICALL

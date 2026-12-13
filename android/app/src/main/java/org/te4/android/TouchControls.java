@@ -45,18 +45,33 @@ import org.json.JSONException;
 import org.libsdl.app.SDLActivity;
 
 final class TouchControls {
+    private static final int MAX_VISIBLE_SHORTCUT_KEYS = 10;
+    private static final int SHORTCUT_UTILITY_COUNT = 2;
+    private static final int SDLK_SCANCODE_MASK = 1 << 30;
+    private static final int SDLK_PAGEUP = SDLK_SCANCODE_MASK | 75;
+    private static final int SDLK_PAGEDOWN = SDLK_SCANCODE_MASK | 78;
 
     private final TE4Activity activity;
     private HorizontalScrollView shortcutBar;
     private LinearLayout shortcutKeys;
+    private LinearLayout mouseButtons;
+    private LinearLayout controlToolbar;
+    private LinearLayout controlToolbarButtons;
     private DirectionPadView directionPad;
     private View barToggle;
     private View padToggle;
+    private View mouseToggle;
+    private View controlToolbarToggle;
     private View addonsButton;
     private View saveButton;
     private final ArrayList<Shortcut> customShortcuts = new ArrayList<>();
     private Map<String, ShortcutActionBinding> shortcutActionBindings;
+    private TextView controlModifier;
+    private TextView shiftModifier;
+    private boolean controlModifierActive;
+    private boolean shiftModifierActive;
     private boolean controlsHidden;
+    private int lastShortcutLayoutWidth = -1;
     private final Map<View, Integer> visibilityBeforeHide = new HashMap<>();
 
     TouchControls(TE4Activity activity) {
@@ -64,7 +79,9 @@ final class TouchControls {
     }
 
     void toggleHidden() {
-        View[] controls = { shortcutBar, directionPad, barToggle, padToggle, saveButton, addonsButton };
+        View[] controls = {
+            shortcutBar, directionPad, mouseButtons, controlToolbar, saveButton, addonsButton
+        };
         if (!controlsHidden) {
             for (View control : controls) {
                 if (control == null) continue;
@@ -81,6 +98,15 @@ final class TouchControls {
             Integer visibility = visibilityBeforeHide.remove(control);
             if (visibility != null) control.setVisibility(visibility);
         }
+    }
+
+    void clearTouchModifiers() {
+        if (!controlModifierActive && !shiftModifierActive) return;
+        controlModifierActive = false;
+        shiftModifierActive = false;
+        updateModifierControl(controlModifier, false, "CTRL");
+        updateModifierControl(shiftModifier, false, "SHIFT");
+        activity.setTouchModifiers(false, false);
     }
 
     void setUtilityButtonsVisible(boolean visible) {
@@ -125,6 +151,17 @@ final class TouchControls {
         attachDragHandle(shortcutBar, shortcutBar, "shortcut_bar", false, true);
         shortcutBar.setContentDescription(
                 "Shortcut bar; swipe horizontally to scroll; hold a built-in key to move the bar");
+        final View contentRoot = activity.findViewById(android.R.id.content);
+        contentRoot.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                if (right - left != lastShortcutLayoutWidth) {
+                    lastShortcutLayoutWidth = right - left;
+                    renderCustomShortcuts();
+                }
+            }
+        });
 
         directionPad = new DirectionPadView(activity);
         directionPad.setVisibility(activity.getSharedPreferences("te4_controls", Context.MODE_PRIVATE)
@@ -145,6 +182,23 @@ final class TouchControls {
             }
         });
 
+        mouseButtons = new LinearLayout(activity);
+        mouseButtons.setGravity(Gravity.CENTER_VERTICAL);
+        mouseButtons.setOrientation(LinearLayout.HORIZONTAL);
+        mouseButtons.setBackgroundColor(0x66202020);
+        mouseButtons.setContentDescription("Separate left and right mouse buttons");
+        addMouseButton("LEFT", true);
+        addMouseButton("RIGHT", false);
+        mouseButtons.setVisibility(activity.getSharedPreferences(
+                "te4_controls", Context.MODE_PRIVATE)
+                .getBoolean("mouse_buttons_visible", true) ? View.VISIBLE : View.GONE);
+        FrameLayout.LayoutParams mouseButtonsLayout = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, height, Gravity.BOTTOM | Gravity.START);
+        mouseButtonsLayout.leftMargin = dp(150);
+        mouseButtonsLayout.bottomMargin = dp(150);
+        activity.addContentView(mouseButtons, mouseButtonsLayout);
+        restoreOverlayWhenLaidOut(mouseButtons, "mouse_buttons", false);
+
         barToggle = makeControl("BAR");
         barToggle.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -153,17 +207,11 @@ final class TouchControls {
                         ? View.GONE : View.VISIBLE);
             }
         });
-        attachDragHandle(barToggle, barToggle, "bar_toggle", false, false);
-        barToggle.setContentDescription("Show or hide the shortcut bar; hold and drag to move");
-        FrameLayout.LayoutParams toggleLayout = new FrameLayout.LayoutParams(
-                dp(56), height, Gravity.TOP | Gravity.START);
-        activity.addContentView(barToggle, toggleLayout);
-        restoreOverlayWhenLaidOut(barToggle, "bar_toggle", false);
+        barToggle.setContentDescription("Show or hide the shortcut bar");
 
         padToggle = makeControl("PAD");
         padToggle.setContentDescription(
-                "Show or hide the eight-direction pad; hold and drag to move; "
-                        + "tap with three fingers to hide or restore all controls");
+                "Show or hide the eight-direction pad");
         padToggle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -175,12 +223,60 @@ final class TouchControls {
                 }
             }
         });
-        attachDragHandle(padToggle, padToggle, "pad_toggle", false, false);
-        FrameLayout.LayoutParams padToggleLayout = new FrameLayout.LayoutParams(
-                dp(56), height, Gravity.TOP | Gravity.START);
-        padToggleLayout.leftMargin = dp(60);
-        activity.addContentView(padToggle, padToggleLayout);
-        restoreOverlayWhenLaidOut(padToggle, "pad_toggle", false);
+
+        mouseToggle = makeControl("MOUSE");
+        mouseToggle.setContentDescription("Show or hide both mouse buttons");
+        mouseToggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                boolean visible = mouseButtons.getVisibility() != View.VISIBLE;
+                mouseButtons.setVisibility(visible ? View.VISIBLE : View.GONE);
+                if (!activity.getSharedPreferences("te4_controls", Context.MODE_PRIVATE).edit()
+                        .putBoolean("mouse_buttons_visible", visible).commit()) {
+                    Log.e("TE4", "Could not save mouse button visibility");
+                }
+            }
+        });
+
+        controlToolbarButtons = new LinearLayout(activity);
+        controlToolbarButtons.setGravity(Gravity.CENTER_VERTICAL);
+        controlToolbarButtons.setOrientation(LinearLayout.HORIZONTAL);
+        controlToolbarButtons.setContentDescription("Touch-control toolbar buttons");
+        controlToolbarButtons.addView(barToggle, new LinearLayout.LayoutParams(dp(56), height));
+        controlToolbarButtons.addView(padToggle, new LinearLayout.LayoutParams(dp(56), height));
+        controlToolbarButtons.addView(mouseToggle, new LinearLayout.LayoutParams(dp(76), height));
+        controlToolbarButtons.setVisibility(activity.getSharedPreferences(
+                "te4_controls", Context.MODE_PRIVATE)
+                .getBoolean("control_toolbar_expanded", false) ? View.VISIBLE : View.GONE);
+
+        controlToolbar = new LinearLayout(activity);
+        controlToolbar.setGravity(Gravity.CENTER_VERTICAL);
+        controlToolbar.setOrientation(LinearLayout.HORIZONTAL);
+        controlToolbar.setBackgroundColor(0x66202020);
+        controlToolbarToggle = makeControl("TOOLS");
+        controlToolbarToggle.setContentDescription("Expand or collapse the touch-control toolbar");
+        controlToolbarToggle.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                boolean expanded = controlToolbarButtons.getVisibility() != View.VISIBLE;
+                controlToolbarButtons.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                if (!activity.getSharedPreferences("te4_controls", Context.MODE_PRIVATE).edit()
+                        .putBoolean("control_toolbar_expanded", expanded).commit()) {
+                    Log.e("TE4", "Could not save touch-control toolbar state");
+                }
+                keepControlToolbarOnScreen();
+            }
+        });
+        controlToolbar.addView(controlToolbarToggle,
+                new LinearLayout.LayoutParams(dp(64), height));
+        controlToolbar.addView(controlToolbarButtons,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        FrameLayout.LayoutParams toolbarLayout = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, height, Gravity.TOP | Gravity.START);
+        activity.addContentView(controlToolbar, toolbarLayout);
+        restoreOverlayWhenLaidOut(controlToolbar, "bar_toggle", false);
+        attachDragHandle(controlToolbarToggle, controlToolbar, "bar_toggle", false, false);
 
         saveButton = makeControl("SAVE");
         saveButton.setContentDescription(
@@ -214,13 +310,32 @@ final class TouchControls {
 
     }
 
+    private void addMouseButton(String label, final boolean leftClick) {
+        final TextView control = makeControl(label);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(58), dp(40));
+        params.setMargins(dp(2), 0, dp(2), 0);
+        mouseButtons.addView(control, params);
+        control.setContentDescription(leftClick
+                ? "Send a left mouse click; hold and drag to move both mouse buttons"
+                : "Send a right mouse click; hold and drag to move both mouse buttons");
+        control.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (leftClick) activity.sendTouchLeftClick();
+                else activity.sendTouchRightClick();
+            }
+        });
+        attachDragHandle(control, mouseButtons, "mouse_buttons", false, false);
+    }
+
     private void addControl(LinearLayout row, String label, final int keycode, boolean keyboard) {
         TextView control = makeControl(label);
         if (keyboard) {
             control.setTextSize(20);
             control.setContentDescription("Toggle on-screen keyboard");
         }
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(46), dp(38));
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(getShortcutButtonWidth(), dp(38));
         params.setMargins(dp(2), 0, dp(2), 0);
         row.addView(control, params);
         control.setOnClickListener(new View.OnClickListener() {
@@ -230,10 +345,6 @@ final class TouchControls {
                     boolean showKeyboard = !SDLActivity.isScreenKeyboardShown();
                     activity.setTouchTextInput(showKeyboard);
                     if (showKeyboard) SDLActivity.showTextInput(0, 0, 1, 1);
-                } else if (keycode == -1) {
-                    activity.sendTouchRightClick();
-                } else if (keycode == -2) {
-                    activity.sendTouchLeftClick();
                 } else {
                     activity.sendTouchKey(keycode);
                 }
@@ -250,31 +361,61 @@ final class TouchControls {
                     showShortcutInfo(shortcut, false);
                 }
             };
-        } else if (!keyboard) {
-            control.setContentDescription(keycode == -1
-                    ? "Send a right mouse click at the game cursor position"
-                    : "Send a left mouse click at the game cursor position");
         }
         attachDragHandle(control, shortcutBar, "shortcut_bar", false, true, showAction);
+    }
+
+    private void addModifierControl(LinearLayout row, String label, final boolean isControl) {
+        final TextView control = makeControl(label);
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(getShortcutButtonWidth(), dp(38));
+        params.setMargins(dp(2), 0, dp(2), 0);
+        row.addView(control, params);
+        if (isControl) controlModifier = control;
+        else shiftModifier = control;
+        control.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if (isControl) controlModifierActive = !controlModifierActive;
+                else shiftModifierActive = !shiftModifierActive;
+                activity.setTouchModifiers(controlModifierActive, shiftModifierActive);
+                updateModifierControl(control, isControl
+                        ? controlModifierActive : shiftModifierActive, isControl ? "CTRL" : "SHIFT");
+            }
+        });
+        attachDragHandle(control, shortcutBar, "shortcut_bar", false, true);
+        updateModifierControl(control, isControl
+                ? controlModifierActive : shiftModifierActive, label);
+    }
+
+    private void updateModifierControl(TextView control, boolean active, String label) {
+        if (control == null) return;
+        control.setActivated(active);
+        control.setBackgroundColor(active ? 0xFF365C84 : 0x99525252);
+        control.setContentDescription(active
+                ? label + " modifier active; tap again to turn it off"
+                : "Toggle " + label + " modifier; tap again to turn it off");
     }
 
     private void renderCustomShortcuts() {
         shortcutKeys.removeAllViews();
         addControl(shortcutKeys, "⌨", 0, true);
+        addAddShortcutControl();
         addControl(shortcutKeys, "ESC", 27, false);
         addControl(shortcutKeys, "TAB", 9, false);
         addControl(shortcutKeys, "g", 'g', false);
         addControl(shortcutKeys, "i", 'i', false);
         addControl(shortcutKeys, "p", 'p', false);
         addControl(shortcutKeys, "r", 'r', false);
-        addControl(shortcutKeys, "<", '<', false);
-        addControl(shortcutKeys, ">", '>', false);
-        addControl(shortcutKeys, "LEFT", -2, false);
-        addControl(shortcutKeys, "RIGHT", -1, false);
+        addControl(shortcutKeys, "PGUP", SDLK_PAGEUP, false);
+        addControl(shortcutKeys, "PGDN", SDLK_PAGEDOWN, false);
+        addModifierControl(shortcutKeys, "CTRL", true);
+        addModifierControl(shortcutKeys, "SHIFT", false);
 
         for (final Shortcut shortcut : customShortcuts) {
             TextView control = makeControl(shortcut.label);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(44), dp(38));
+            LinearLayout.LayoutParams params =
+                    new LinearLayout.LayoutParams(getShortcutButtonWidth(), dp(38));
             params.setMargins(dp(2), 0, dp(2), 0);
             shortcutKeys.addView(control, params);
             control.setOnClickListener(new View.OnClickListener() {
@@ -294,9 +435,14 @@ final class TouchControls {
             });
         }
 
+        updateShortcutBarWidth();
+    }
+
+    private void addAddShortcutControl() {
         TextView add = makeControl("+");
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(44), dp(38));
-        params.setMargins(dp(2), 0, dp(4), 0);
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(getShortcutButtonWidth(), dp(38));
+        params.setMargins(dp(2), 0, dp(2), 0);
         shortcutKeys.addView(add, params);
         add.setContentDescription("Add a keyboard shortcut");
         add.setOnClickListener(new View.OnClickListener() {
@@ -305,11 +451,13 @@ final class TouchControls {
                 showAddShortcutDialog();
             }
         });
-        updateShortcutBarWidth();
     }
 
     private int getShortcutBarWidth() {
-        int visibleControls = Math.min(14, shortcutKeys.getChildCount());
+        int keyCount = Math.min(MAX_VISIBLE_SHORTCUT_KEYS,
+                Math.max(0, shortcutKeys.getChildCount() - SHORTCUT_UTILITY_COUNT));
+        int visibleControls = Math.min(shortcutKeys.getChildCount(),
+                SHORTCUT_UTILITY_COUNT + keyCount);
         int width = 0;
         for (int i = 0; i < visibleControls; i++) {
             View child = shortcutKeys.getChildAt(i);
@@ -317,9 +465,35 @@ final class TouchControls {
                     (LinearLayout.LayoutParams) child.getLayoutParams();
             width += params.width + params.leftMargin + params.rightMargin;
         }
-        int availableWidth = Math.max(dp(120),
-                activity.getResources().getDisplayMetrics().widthPixels - dp(150));
+        int availableWidth = getAvailableShortcutBarWidth();
         return Math.min(width, availableWidth);
+    }
+
+    private int getAvailableShortcutBarWidth() {
+        View contentRoot = activity.findViewById(android.R.id.content);
+        int screenWidth = contentRoot != null && contentRoot.getWidth() > 0
+                ? contentRoot.getWidth() : activity.getResources().getDisplayMetrics().widthPixels;
+        return Math.max(dp(120), screenWidth - dp(150));
+    }
+
+    private int getShortcutButtonWidth() {
+        int totalControls = SHORTCUT_UTILITY_COUNT + MAX_VISIBLE_SHORTCUT_KEYS;
+        int totalMargins = dp(totalControls * 4);
+        int width = (getAvailableShortcutBarWidth() - totalMargins) / totalControls;
+        return Math.min(dp(46), Math.max(dp(32), width));
+    }
+
+    private void keepControlToolbarOnScreen() {
+        controlToolbar.post(new Runnable() {
+            @Override
+            public void run() {
+                ViewGroup parent = (ViewGroup) controlToolbar.getParent();
+                if (!(parent instanceof FrameLayout)) return;
+                FrameLayout.LayoutParams params =
+                        (FrameLayout.LayoutParams) controlToolbar.getLayoutParams();
+                moveOverlay(controlToolbar, params.leftMargin, params.topMargin, false);
+            }
+        });
     }
 
     private void updateShortcutBarWidth() {
@@ -383,6 +557,10 @@ final class TouchControls {
 
     private int getOverlayMaxX(View target, ViewGroup parent, boolean expandToRight) {
         if (expandToRight) return Math.max(0, parent.getWidth() - dp(124));
+        if (target == controlToolbar) {
+            int expandedWidth = dp(64 + 56 + 56 + 76);
+            return Math.max(0, parent.getWidth() - Math.max(target.getWidth(), expandedWidth));
+        }
         return Math.max(0, parent.getWidth() - target.getWidth());
     }
 

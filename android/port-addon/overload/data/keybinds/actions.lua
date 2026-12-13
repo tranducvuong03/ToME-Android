@@ -18,7 +18,7 @@
 -- darkgod@te4.org
 
 defineAction{
-	default = { "sym:_COMMA:false:true:false:false", "sym:_PERIOD:false:true:false:false" },
+	default = { "uni:<", "uni:>" },
 	type = "CHANGE_LEVEL",
 	group = "actions",
 	name = _t"Go to next/previous level",
