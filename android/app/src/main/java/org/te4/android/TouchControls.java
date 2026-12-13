@@ -302,7 +302,7 @@ final class TouchControls {
     }
 
     private int getShortcutBarWidth() {
-        int visibleControls = Math.min(8, shortcutKeys.getChildCount());
+        int visibleControls = Math.min(14, shortcutKeys.getChildCount());
         int width = 0;
         for (int i = 0; i < visibleControls; i++) {
             View child = shortcutKeys.getChildAt(i);
