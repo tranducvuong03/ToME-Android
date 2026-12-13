@@ -71,12 +71,7 @@ jobs:
           script: |
             adb shell svc wifi disable
             adb shell svc data disable
-            gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest || test_status=$?
-            test_status=${test_status:-0}
-            adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png" || true
-            adb pull /sdcard/Download/te4-login-screen-after-input.png "$RUNNER_TEMP/te4-login-screen-after-input.png" || true
-            adb pull "/sdcard/Download/Tales of Maj'Eyal/te4_log.txt" "$RUNNER_TEMP/te4_log.txt" || true
-            exit "$test_status"
+            set +e; gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest; test_status=$?; adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png" || true; adb pull /sdcard/Download/te4-login-screen-after-input.png "$RUNNER_TEMP/te4-login-screen-after-input.png" || true; adb pull "/sdcard/Download/Tales of Maj'Eyal/te4_log.txt" "$RUNNER_TEMP/te4_log.txt" || true; exit "$test_status"
 
       - name: Upload offline game login screen
         if: always()

@@ -25,6 +25,8 @@ local Focusable = require "engine.ui.Focusable"
 -- @classmod engine.ui.Textbox
 module(..., package.seeall, class.inherit(WithTitle, Focusable))
 
+print("[android-port] Textbox override loaded")
+
 function _M:init(t)
 	self.text = t.text or ""
 	self.old_text = self.text
@@ -45,6 +47,7 @@ function _M:init(t)
 end
 
 function _M:on_focus(v)
+	if v then print("[android-port] Textbox focused") end
 	self.key:unicodeInput(v)
 	core.key.unicodeInput(v)
 end
