@@ -45,10 +45,8 @@ function _M:init(t)
 end
 
 function _M:on_focus(v)
-	game:onTickEnd(function()
-		self.key:unicodeInput(v)
-		core.key.unicodeInput(v)
-	end)
+	self.key:unicodeInput(v)
+	core.key.unicodeInput(v)
 end
 
 function _M:generate()
