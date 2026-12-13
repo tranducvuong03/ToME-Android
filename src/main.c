@@ -367,7 +367,21 @@ bool on_event(SDL_Event *event)
 			lua_rawgeti(L, LUA_REGISTRYINDEX, current_keyhandler);
 			lua_pushnumber(L, event->key.keysym.scancode);
 
+#ifdef __ANDROID__
+			SDL_Keymod _pKeyState = event->key.keysym.mod;
+#ifndef NDEBUG
+			if (event->type == SDL_KEYDOWN
+				&& (event->key.keysym.scancode == SDL_SCANCODE_COMMA
+					|| event->key.keysym.scancode == SDL_SCANCODE_PERIOD))
+			{
+				printf("Android key snapshot scancode=%d shift=%d\n",
+					event->key.keysym.scancode,
+					(_pKeyState & KMOD_SHIFT) ? 1 : 0);
+			}
+#endif
+#else
 			SDL_Keymod _pKeyState = SDL_GetModState();
+#endif
 			lua_pushboolean(L, (_pKeyState & KMOD_CTRL) ? TRUE : FALSE);
 			lua_pushboolean(L, (_pKeyState & KMOD_SHIFT) ? TRUE : FALSE);
 			lua_pushboolean(L, (_pKeyState & KMOD_ALT) ? TRUE : FALSE);

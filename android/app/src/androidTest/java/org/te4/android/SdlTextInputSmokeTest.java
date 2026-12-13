@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Environment;
@@ -22,8 +23,11 @@ import org.libsdl.app.SDLActivity;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -32,7 +36,7 @@ import static org.junit.Assert.assertTrue;
 @RunWith(AndroidJUnit4.class)
 public final class SdlTextInputSmokeTest {
     @Test
-    public void committedImeTextReachesSdlInputConnection() throws Exception {
+    public void imeShiftedPunctuationReachesSdlWithShiftModifier() throws Exception {
         android.app.Instrumentation instrumentation =
                 InstrumentationRegistry.getInstrumentation();
         Context context = instrumentation.getTargetContext();
@@ -100,7 +104,19 @@ public final class SdlTextInputSmokeTest {
             assertTrue("SDL rejected the dummy IME text", committed[0]);
             assertEquals(offlineText, connection[0]
                     .getTextBeforeCursor(offlineText.length(), 0).toString());
+            final boolean[] shiftedSymbolCommitted = new boolean[1];
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    shiftedSymbolCommitted[0] = connection[0].commitText("<", 1);
+                }
+            });
+            assertTrue("SDL rejected the shifted punctuation input", shiftedSymbolCommitted[0]);
+            assertEquals(offlineText + "<", connection[0]
+                    .getTextBeforeCursor(offlineText.length() + 1, 0).toString());
             SystemClock.sleep(1000);
+            assertTrue("SDL processed < without the Shift modifier",
+                    waitForShiftedCommaEvent(context));
 
             Bitmap afterInput = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(afterInput);
@@ -148,6 +164,38 @@ public final class SdlTextInputSmokeTest {
         try (OutputStream stream = context.getContentResolver().openOutputStream(screenshotUri)) {
             assertNotNull(stream);
             assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream));
+        }
+    }
+
+    private static boolean waitForShiftedCommaEvent(Context context) throws Exception {
+        long deadline = SystemClock.uptimeMillis() + 10_000;
+        while (SystemClock.uptimeMillis() < deadline) {
+            String log = readPublicLog(context);
+            if (log.contains("Android key snapshot scancode=54 shift=1")) return true;
+            SystemClock.sleep(250);
+        }
+        return false;
+    }
+
+    private static String readPublicLog(Context context) throws Exception {
+        String[] columns = { MediaStore.MediaColumns._ID };
+        try (Cursor cursor = context.getContentResolver().query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, columns,
+                MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                        + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                new String[] { "te4_log.txt",
+                        Environment.DIRECTORY_DOWNLOADS + "/Tales of Maj'Eyal/" }, null)) {
+            if (cursor == null || !cursor.moveToFirst()) return "";
+            Uri logUri = Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    Long.toString(cursor.getLong(0)));
+            try (InputStream input = context.getContentResolver().openInputStream(logUri);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                if (input == null) return "";
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                return output.toString(StandardCharsets.UTF_8.name());
+            }
         }
     }
 
