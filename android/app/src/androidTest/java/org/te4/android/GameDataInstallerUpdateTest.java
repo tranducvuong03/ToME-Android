@@ -43,6 +43,9 @@ public final class GameDataInstallerUpdateTest {
             File addon = new File(filesDirectory, "game/addons/tome-android-port.teaa");
             assertTrue(addon.isFile());
             assertTrue(addon.length() > 0);
+            File bootAddon = new File(filesDirectory, "game/addons/boot-android-keyboard.teaa");
+            assertTrue(bootAddon.isFile());
+            assertTrue(bootAddon.length() > 0);
         } finally {
             deleteRecursively(filesDirectory);
         }

@@ -15,7 +15,7 @@ final class GameDataInstaller {
     private static final String DATA_INSTALLED_MARKER = ".te4-data-installed";
     private static final String DATA_INSTALL_ERROR_MARKER = ".te4-data-install-error";
     private static final String GAME_ARCHIVE_UPDATE_MARKER =
-            ".te4-game-archives-update-v9";
+            ".te4-game-archives-update-v10";
 
     private final Context context;
 
@@ -78,6 +78,9 @@ final class GameDataInstaller {
         replaceBundledAsset("game/addons/tome-android-port.teaa",
                 new File(context.getFilesDir(), "game/addons/tome-android-port.teaa"),
                 "tome-android-port.teaa.tmp");
+        replaceBundledAsset("game/addons/boot-android-keyboard.teaa",
+                new File(context.getFilesDir(), "game/addons/boot-android-keyboard.teaa"),
+                "boot-android-keyboard.teaa.tmp");
         replaceBundledAsset("game/profile-thread/init.lua",
                 new File(context.getFilesDir(), "game/profile-thread/init.lua"),
                 "profile-thread-init.lua.tmp");

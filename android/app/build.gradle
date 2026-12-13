@@ -63,6 +63,15 @@ tasks.register("packageAndroidPortAddon", Zip) {
     from(new File(engineRoot, "android/port-addon"))
 }
 
+tasks.register("packageAndroidBootAddon", Zip) {
+    archiveFileName = "boot-android-keyboard.teaa"
+    destinationDirectory = layout.buildDirectory.dir("generated/te4Addon")
+    from(new File(engineRoot, "android/boot-addon"))
+    from(new File(engineRoot, "android/port-addon/overload/engine/ui/Textbox.lua")) {
+        into "overload/engine/ui"
+    }
+}
+
 tasks.register("stageEngineAssets", Sync) {
     from(new File(engineRoot, "bootstrap")) {
         into "bootstrap"
@@ -71,7 +80,11 @@ tasks.register("stageEngineAssets", Sync) {
         into "game"
     }
     dependsOn(tasks.named("packageAndroidPortAddon"))
+    dependsOn(tasks.named("packageAndroidBootAddon"))
     from(tasks.named("packageAndroidPortAddon")) {
+        into "game/addons"
+    }
+    from(tasks.named("packageAndroidBootAddon")) {
         into "game/addons"
     }
     into generatedAssets
