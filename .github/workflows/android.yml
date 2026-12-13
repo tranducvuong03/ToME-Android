@@ -75,6 +75,7 @@ jobs:
             test_status=${test_status:-0}
             adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png" || true
             adb pull /sdcard/Download/te4-login-screen-after-input.png "$RUNNER_TEMP/te4-login-screen-after-input.png" || true
+            adb pull "/sdcard/Download/Tales of Maj'Eyal/te4_log.txt" "$RUNNER_TEMP/te4_log.txt" || true
             exit "$test_status"
 
       - name: Upload offline game login screen
@@ -82,7 +83,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: te4-offline-login-screen
-          path: ${{ runner.temp }}/te4-login-screen*.png
+          path: |
+            ${{ runner.temp }}/te4-login-screen*.png
+            ${{ runner.temp }}/te4_log.txt
           if-no-files-found: warn
 
       - name: Build arm64 APK
