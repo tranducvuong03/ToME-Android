@@ -11,34 +11,22 @@ import android.content.UriPermission;
 import android.content.pm.ActivityInfo;
 import android.content.res.AssetManager;
 import android.database.Cursor;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.util.Log;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.system.ErrnoException;
 import android.system.Os;
-import android.text.InputType;
 import android.view.MotionEvent;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewConfiguration;
-import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -51,32 +39,14 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
-
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.libsdl.app.SDLActivity;
 
 public final class TE4Activity extends SDLActivity {
     private static final long ALL_CONTROLS_TAP_TIMEOUT_MS = 500;
-    private static final int SDLK_UP = 1073741906;
-    private static final int SDLK_DOWN = 1073741905;
-    private static final int SDLK_LEFT = 1073741904;
-    private static final int SDLK_RIGHT = 1073741903;
-    private static final int SDLK_KP_1 = 1073741913;
-    private static final int SDLK_KP_3 = 1073741915;
-    private static final int SDLK_KP_7 = 1073741919;
-    private static final int SDLK_KP_9 = 1073741921;
-    private static final int SDLK_RETURN = 13;
     private static final int REQUEST_PUBLIC_STORAGE_TREE = 0x5448;
     private static final int STORAGE_ACTION_INITIAL_SYNC = 1;
     private static final int STORAGE_ACTION_ADDONS = 2;
@@ -91,16 +61,8 @@ public final class TE4Activity extends SDLActivity {
     private static final String GAME_ARCHIVE_UPDATE_MARKER =
             ".te4-game-archives-update-v7";
 
-    private HorizontalScrollView shortcutBar;
-    private LinearLayout shortcutKeys;
-    private DirectionPadView directionPad;
-    private View barToggle;
-    private View padToggle;
-    private View addonsButton;
-    private View saveButton;
-    private final ArrayList<Shortcut> customShortcuts = new ArrayList<>();
-    private Map<String, ShortcutActionBinding> shortcutActionBindings;
     private TextView installStatus;
+    private TouchControls touchControls;
     private AlertDialog saveImportProgress;
     private boolean saveSyncInProgress;
     private boolean gameDataReady;
@@ -108,11 +70,9 @@ public final class TE4Activity extends SDLActivity {
     private int pendingStorageAction;
     private boolean threeFingerGestureActive;
     private boolean threeFingerGestureValid;
-    private boolean touchControlsHidden;
     private long threeFingerGestureStartTime;
     private float threeFingerGestureTouchSlop;
     private final Map<Integer, float[]> touchPointerStartPositions = new HashMap<>();
-    private final Map<View, Integer> touchControlVisibilityBeforeHide = new HashMap<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -179,13 +139,14 @@ public final class TE4Activity extends SDLActivity {
                 }
             }
         }
-        createTouchControls();
+        touchControls = new TouchControls(this);
+        touchControls.create();
         prepareInitialSaveSync();
         if (gameArchiveUpdateFailed) {
             Toast.makeText(this, "Could not update game files", Toast.LENGTH_LONG).show();
         }
         if (!gameDataMarker.isFile()) {
-            installStatus = makeControl("Preparing game data…");
+            installStatus = touchControls.makeControl("Preparing game data…");
             FrameLayout.LayoutParams statusLayout = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, dp(52), Gravity.CENTER);
             addContentView(installStatus, statusLayout);
@@ -247,7 +208,7 @@ public final class TE4Activity extends SDLActivity {
                             && event.getEventTime() - threeFingerGestureStartTime
                                     <= ALL_CONTROLS_TAP_TIMEOUT_MS;
                     resetThreeFingerGesture();
-                    if (toggleControls) toggleTouchControls();
+                    if (toggleControls && touchControls != null) touchControls.toggleHidden();
                     return true;
                 }
                 resetThreeFingerGesture();
@@ -284,38 +245,6 @@ public final class TE4Activity extends SDLActivity {
         threeFingerGestureActive = false;
         threeFingerGestureValid = false;
         touchPointerStartPositions.clear();
-    }
-
-    private void toggleTouchControls() {
-        View[] controls = {
-                shortcutBar, directionPad, barToggle, padToggle, saveButton, addonsButton
-        };
-        if (!touchControlsHidden) {
-            for (View control : controls) {
-                if (control == null) continue;
-                touchControlVisibilityBeforeHide.put(control, control.getVisibility());
-                control.setVisibility(View.GONE);
-            }
-            touchControlsHidden = true;
-            return;
-        }
-
-        touchControlsHidden = false;
-        for (View control : controls) {
-            if (control == null) continue;
-            Integer visibility = touchControlVisibilityBeforeHide.remove(control);
-            if (visibility != null) control.setVisibility(visibility);
-        }
-    }
-
-    private void setTouchControlVisibility(View control, int visibility) {
-        if (control == null) return;
-        if (touchControlsHidden && touchControlVisibilityBeforeHide.containsKey(control)) {
-            touchControlVisibilityBeforeHide.put(control, visibility);
-            control.setVisibility(View.GONE);
-        } else {
-            control.setVisibility(visibility);
-        }
     }
 
     @Override
@@ -357,6 +286,18 @@ public final class TE4Activity extends SDLActivity {
     private static native void nativeSetTextInput(boolean enabled);
     private static native boolean nativeRedirectLog(int fd);
 
+    void sendTouchKey(int keycode) {
+        nativeSendKey(keycode);
+    }
+
+    void sendTouchRightClick() {
+        nativeSendRightClick();
+    }
+
+    void setTouchTextInput(boolean enabled) {
+        nativeSetTextInput(enabled);
+    }
+
     public void showGameTextInput() {
         runOnUiThread(new Runnable() {
             @Override
@@ -366,7 +307,7 @@ public final class TE4Activity extends SDLActivity {
         });
     }
 
-    private void showAddonsManager() {
+    void showAddonsManager() {
         Uri storageTree = getPublicStorageTree();
         if (storageTree == null) {
             requestPublicStorageTree(STORAGE_ACTION_ADDONS);
@@ -462,7 +403,7 @@ public final class TE4Activity extends SDLActivity {
         }
     }
 
-    private void showSaveManager() {
+    void showSaveManager() {
         Uri storageTree = getPublicStorageTree();
         if (storageTree == null) {
             requestPublicStorageTree(STORAGE_ACTION_SAVE_MANAGER);
@@ -1077,14 +1018,7 @@ public final class TE4Activity extends SDLActivity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (addonsButton != null) {
-                    setTouchControlVisibility(
-                            addonsButton, visible ? View.VISIBLE : View.GONE);
-                }
-                if (saveButton != null) {
-                    setTouchControlVisibility(
-                            saveButton, visible ? View.VISIBLE : View.GONE);
-                }
+                if (touchControls != null) touchControls.setUtilityButtonsVisible(visible);
                 if (visible) startSaveBackupInBackground();
             }
         });
@@ -1254,943 +1188,6 @@ public final class TE4Activity extends SDLActivity {
             throw new IOException("MediaStore did not open the public game log");
         }
         return descriptor;
-    }
-
-    private void createTouchControls() {
-        loadCustomShortcuts();
-
-        int height = dp(44);
-        shortcutBar = new HorizontalScrollView(this);
-        shortcutBar.setHorizontalScrollBarEnabled(false);
-        shortcutBar.setBackgroundColor(0x66202020);
-
-        shortcutKeys = new LinearLayout(this);
-        shortcutKeys.setGravity(Gravity.CENTER_VERTICAL);
-        shortcutKeys.setOrientation(LinearLayout.HORIZONTAL);
-        shortcutBar.addView(shortcutKeys, new HorizontalScrollView.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        renderCustomShortcuts();
-
-        FrameLayout.LayoutParams barLayout = new FrameLayout.LayoutParams(
-                getShortcutBarWidth(), height, Gravity.BOTTOM | Gravity.END);
-        barLayout.leftMargin = dp(146);
-        barLayout.rightMargin = dp(4);
-        barLayout.bottomMargin = dp(5);
-        addContentView(shortcutBar, barLayout);
-        restoreOverlayWhenLaidOut(shortcutBar, "shortcut_bar", false);
-        attachDragHandle(shortcutBar, shortcutBar, "shortcut_bar", false, true);
-        shortcutBar.setContentDescription(
-                "Shortcut bar; swipe horizontally to scroll; hold a built-in key to move the bar");
-
-        directionPad = new DirectionPadView(this);
-        directionPad.setVisibility(getSharedPreferences("te4_controls", MODE_PRIVATE)
-                .getBoolean("direction_pad_visible", true) ? View.VISIBLE : View.GONE);
-        FrameLayout.LayoutParams directionPadLayout = new FrameLayout.LayoutParams(
-                dp(144), dp(144), Gravity.BOTTOM | Gravity.START);
-        directionPadLayout.leftMargin = dp(5);
-        directionPadLayout.bottomMargin = dp(3);
-        addContentView(directionPad, directionPadLayout);
-        directionPad.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override
-            public void onLayoutChange(View view, int left, int top, int right, int bottom,
-                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                if (directionPad.getWidth() > 0 && directionPad.getHeight() > 0) {
-                    directionPad.removeOnLayoutChangeListener(this);
-                    directionPad.restorePosition();
-                }
-            }
-        });
-
-        barToggle = makeControl("BAR");
-        barToggle.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                shortcutBar.setVisibility(shortcutBar.getVisibility() == View.VISIBLE
-                        ? View.GONE : View.VISIBLE);
-            }
-        });
-        attachDragHandle(barToggle, barToggle, "bar_toggle", false, false);
-        barToggle.setContentDescription("Show or hide the shortcut bar; hold and drag to move");
-        FrameLayout.LayoutParams toggleLayout = new FrameLayout.LayoutParams(
-                dp(56), height, Gravity.TOP | Gravity.START);
-        addContentView(barToggle, toggleLayout);
-        restoreOverlayWhenLaidOut(barToggle, "bar_toggle", false);
-
-        padToggle = makeControl("PAD");
-        padToggle.setContentDescription(
-                "Show or hide the eight-direction pad; hold and drag to move; "
-                        + "tap with three fingers to hide or restore all controls");
-        padToggle.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                boolean visible = directionPad.getVisibility() != View.VISIBLE;
-                directionPad.setVisibility(visible ? View.VISIBLE : View.GONE);
-                if (!getSharedPreferences("te4_controls", MODE_PRIVATE).edit()
-                        .putBoolean("direction_pad_visible", visible).commit()) {
-                    Log.e("TE4", "Could not save direction pad visibility");
-                }
-            }
-        });
-        attachDragHandle(padToggle, padToggle, "pad_toggle", false, false);
-        FrameLayout.LayoutParams padToggleLayout = new FrameLayout.LayoutParams(
-                dp(56), height, Gravity.TOP | Gravity.START);
-        padToggleLayout.leftMargin = dp(60);
-        addContentView(padToggle, padToggleLayout);
-        restoreOverlayWhenLaidOut(padToggle, "pad_toggle", false);
-
-        saveButton = makeControl("SAVE");
-        saveButton.setContentDescription(
-                "Show the game save folder and import or back up saves");
-        saveButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                showSaveManager();
-            }
-        });
-        FrameLayout.LayoutParams saveButtonLayout = new FrameLayout.LayoutParams(
-                dp(72), height, Gravity.TOP | Gravity.END);
-        saveButtonLayout.rightMargin = dp(100);
-        saveButtonLayout.topMargin = dp(6);
-        addContentView(saveButton, saveButtonLayout);
-
-        addonsButton = makeControl("ADDONS");
-        addonsButton.setContentDescription("Open the add-ons folder and import DLC or add-ons");
-        addonsButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                showAddonsManager();
-            }
-        });
-        FrameLayout.LayoutParams addonsButtonLayout = new FrameLayout.LayoutParams(
-                dp(88), height, Gravity.TOP | Gravity.END);
-        addonsButtonLayout.rightMargin = dp(6);
-        addonsButtonLayout.topMargin = dp(6);
-        addContentView(addonsButton, addonsButtonLayout);
-        addonsButton.setVisibility(View.VISIBLE);
-
-    }
-
-    private void addControl(LinearLayout row, String label, final int keycode, boolean keyboard) {
-        TextView control = makeControl(label);
-        if (keyboard) {
-            control.setTextSize(20);
-            control.setContentDescription("Toggle on-screen keyboard");
-        }
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(46), dp(38));
-        params.setMargins(dp(2), 0, dp(2), 0);
-        row.addView(control, params);
-        control.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if (keyboard) {
-                    boolean showKeyboard = !SDLActivity.isScreenKeyboardShown();
-                    nativeSetTextInput(showKeyboard);
-                    if (showKeyboard) SDLActivity.showTextInput(0, 0, 1, 1);
-                } else if (keycode == -1) {
-                    nativeSendRightClick();
-                } else {
-                    nativeSendKey(keycode);
-                }
-            }
-        });
-        Runnable showAction = null;
-        if (!keyboard && keycode != -1) {
-            final Shortcut shortcut = new Shortcut(label, keycode);
-            control.setContentDescription(
-                    "Send " + label + "; hold to view its game action; cannot be deleted");
-            showAction = new Runnable() {
-                @Override
-                public void run() {
-                    showShortcutInfo(shortcut, false);
-                }
-            };
-        } else if (!keyboard) {
-            control.setContentDescription("Send a right mouse click at the game cursor position");
-        }
-        attachDragHandle(control, shortcutBar, "shortcut_bar", false, true, showAction);
-    }
-
-    private void renderCustomShortcuts() {
-        shortcutKeys.removeAllViews();
-        addControl(shortcutKeys, "⌨", 0, true);
-        addControl(shortcutKeys, "ESC", 27, false);
-        addControl(shortcutKeys, "TAB", 9, false);
-        addControl(shortcutKeys, "g", 'g', false);
-        addControl(shortcutKeys, "i", 'i', false);
-        addControl(shortcutKeys, "p", 'p', false);
-        addControl(shortcutKeys, "r", 'r', false);
-        addControl(shortcutKeys, "RIGHT", -1, false);
-
-        for (final Shortcut shortcut : customShortcuts) {
-            TextView control = makeControl(shortcut.label);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(44), dp(38));
-            params.setMargins(dp(2), 0, dp(2), 0);
-            shortcutKeys.addView(control, params);
-            control.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    nativeSendKey(shortcut.keycode);
-                }
-            });
-            control.setContentDescription(
-                    "Shortcut " + shortcut.label + "; hold to view its game action or delete it");
-            control.setOnLongClickListener(new View.OnLongClickListener() {
-                @Override
-                public boolean onLongClick(View view) {
-                    showShortcutInfo(shortcut);
-                    return true;
-                }
-            });
-        }
-
-        TextView add = makeControl("+");
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(44), dp(38));
-        params.setMargins(dp(2), 0, dp(4), 0);
-        shortcutKeys.addView(add, params);
-        add.setContentDescription("Add a keyboard shortcut");
-        add.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                showAddShortcutDialog();
-            }
-        });
-        updateShortcutBarWidth();
-    }
-
-    private int getShortcutBarWidth() {
-        int visibleControls = Math.min(8, shortcutKeys.getChildCount());
-        int width = 0;
-        for (int i = 0; i < visibleControls; i++) {
-            View child = shortcutKeys.getChildAt(i);
-            LinearLayout.LayoutParams params =
-                    (LinearLayout.LayoutParams) child.getLayoutParams();
-            width += params.width + params.leftMargin + params.rightMargin;
-        }
-        int availableWidth = Math.max(dp(120),
-                getResources().getDisplayMetrics().widthPixels - dp(150));
-        return Math.min(width, availableWidth);
-    }
-
-    private void updateShortcutBarWidth() {
-        if (shortcutBar == null) return;
-        ViewGroup.LayoutParams current = shortcutBar.getLayoutParams();
-        if (!(current instanceof FrameLayout.LayoutParams)) return;
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) current;
-        int width = getShortcutBarWidth();
-        if (params.width != width) {
-            params.width = width;
-            shortcutBar.setLayoutParams(params);
-        }
-    }
-
-    private void attachDragHandle(View handle, View target, String preferenceKey,
-            boolean expandToRight, boolean allowParentScroll) {
-        attachDragHandle(handle, target, preferenceKey, expandToRight,
-                allowParentScroll, null);
-    }
-
-    private void attachDragHandle(View handle, View target, String preferenceKey,
-            boolean expandToRight, boolean allowParentScroll, Runnable longPressAction) {
-        handle.setOnTouchListener(
-                new OverlayDragListener(
-                        handle, target, preferenceKey, expandToRight,
-                        allowParentScroll, longPressAction));
-    }
-
-    private void restoreOverlayWhenLaidOut(final View target, final String preferenceKey,
-            final boolean expandToRight) {
-        target.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override
-            public void onLayoutChange(View view, int left, int top, int right, int bottom,
-                    int oldLeft, int oldTop, int oldRight, int oldBottom) {
-                if (target.getWidth() > 0 && target.getHeight() > 0) {
-                    target.removeOnLayoutChangeListener(this);
-                    restoreOverlayPosition(target, preferenceKey, expandToRight);
-                }
-            }
-        });
-    }
-
-    private void restoreOverlayPosition(View target, String preferenceKey, boolean expandToRight) {
-        ViewGroup parent = (ViewGroup) target.getParent();
-        if (!(parent instanceof FrameLayout) || parent.getWidth() == 0 || parent.getHeight() == 0) {
-            return;
-        }
-
-        android.content.SharedPreferences preferences =
-                getSharedPreferences("te4_controls", MODE_PRIVATE);
-        String xKey = preferenceKey + "_x";
-        String yKey = preferenceKey + "_y";
-        if (!preferences.contains(xKey) || !preferences.contains(yKey)) return;
-
-        int maxX = getOverlayMaxX(target, parent, expandToRight);
-        int maxY = Math.max(0, parent.getHeight() - target.getHeight());
-        float xFraction = Math.max(0f, Math.min(1f, preferences.getFloat(xKey, 0f)));
-        float yFraction = Math.max(0f, Math.min(1f, preferences.getFloat(yKey, 0f)));
-        moveOverlay(target, maxX * xFraction, maxY * yFraction, expandToRight);
-    }
-
-    private int getOverlayMaxX(View target, ViewGroup parent, boolean expandToRight) {
-        if (expandToRight) return Math.max(0, parent.getWidth() - dp(124));
-        return Math.max(0, parent.getWidth() - target.getWidth());
-    }
-
-    private void moveOverlay(View target, float x, float y, boolean expandToRight) {
-        ViewGroup parent = (ViewGroup) target.getParent();
-        if (!(parent instanceof FrameLayout)) return;
-
-        int maxX = getOverlayMaxX(target, parent, expandToRight);
-        int maxY = Math.max(0, parent.getHeight() - target.getHeight());
-        int left = Math.max(0, Math.min(maxX, Math.round(x)));
-        int top = Math.max(0, Math.min(maxY, Math.round(y)));
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) target.getLayoutParams();
-        params.gravity = Gravity.TOP | Gravity.START;
-        params.leftMargin = left;
-        params.topMargin = top;
-        params.bottomMargin = 0;
-        if (expandToRight) {
-            params.width = Math.max(dp(120), parent.getWidth() - left - dp(4));
-            params.rightMargin = dp(4);
-        } else {
-            params.rightMargin = 0;
-        }
-        target.setLayoutParams(params);
-    }
-
-    private void saveOverlayPosition(View target, String preferenceKey, boolean expandToRight) {
-        ViewGroup parent = (ViewGroup) target.getParent();
-        if (!(parent instanceof FrameLayout)) return;
-
-        int maxX = Math.max(1, getOverlayMaxX(target, parent, expandToRight));
-        int maxY = Math.max(1, parent.getHeight() - target.getHeight());
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) target.getLayoutParams();
-        boolean saved = getSharedPreferences("te4_controls", MODE_PRIVATE).edit()
-                .putFloat(preferenceKey + "_x", (float) params.leftMargin / maxX)
-                .putFloat(preferenceKey + "_y", (float) params.topMargin / maxY)
-                .commit();
-        if (!saved) Log.e("TE4", "Could not save " + preferenceKey + " position");
-    }
-
-    private final class OverlayDragListener implements View.OnTouchListener {
-        private final View handle;
-        private final View target;
-        private final String preferenceKey;
-        private final boolean expandToRight;
-        private final boolean allowParentScroll;
-        private final Runnable longPressAction;
-        private final Handler handler = new Handler(Looper.getMainLooper());
-        private boolean pointerDown;
-        private boolean longPressReached;
-        private boolean dragging;
-        private float dragOffsetX;
-        private float dragOffsetY;
-
-        private final Runnable startDragging = new Runnable() {
-            @Override
-            public void run() {
-                if (pointerDown && handle.getParent() != null) {
-                    longPressReached = true;
-                    handle.getParent().requestDisallowInterceptTouchEvent(true);
-                }
-            }
-        };
-
-        OverlayDragListener(View handle, View target, String preferenceKey,
-                boolean expandToRight, boolean allowParentScroll, Runnable longPressAction) {
-            this.handle = handle;
-            this.target = target;
-            this.preferenceKey = preferenceKey;
-            this.expandToRight = expandToRight;
-            this.allowParentScroll = allowParentScroll;
-            this.longPressAction = longPressAction;
-        }
-
-        @Override
-        public boolean onTouch(View handle, MotionEvent event) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    int[] location = new int[2];
-                    target.getLocationOnScreen(location);
-                    dragOffsetX = event.getRawX() - location[0];
-                    dragOffsetY = event.getRawY() - location[1];
-                    pointerDown = true;
-                    longPressReached = false;
-                    dragging = false;
-                    handler.postDelayed(startDragging, ViewConfiguration.getLongPressTimeout());
-                    return !allowParentScroll;
-                case MotionEvent.ACTION_MOVE:
-                    if (longPressReached) {
-                        dragging = true;
-                        int[] parentLocation = new int[2];
-                        ViewGroup parent = (ViewGroup) target.getParent();
-                        if (parent == null) return true;
-                        parent.getLocationOnScreen(parentLocation);
-                        moveOverlay(target,
-                                event.getRawX() - parentLocation[0] - dragOffsetX,
-                                event.getRawY() - parentLocation[1] - dragOffsetY,
-                                expandToRight);
-                        return true;
-                    }
-                    return !allowParentScroll;
-                case MotionEvent.ACTION_UP: {
-                    handler.removeCallbacks(startDragging);
-                    if (dragging) {
-                        saveOverlayPosition(target, preferenceKey, expandToRight);
-                    } else if (!longPressReached && !allowParentScroll) {
-                        handle.performClick();
-                    }
-                    boolean showInfo = longPressReached && !dragging
-                            && longPressAction != null;
-                    boolean consume = !allowParentScroll || longPressReached || dragging;
-                    reset();
-                    if (showInfo) longPressAction.run();
-                    return consume;
-                }
-                case MotionEvent.ACTION_CANCEL: {
-                    handler.removeCallbacks(startDragging);
-                    if (dragging) saveOverlayPosition(target, preferenceKey, expandToRight);
-                    boolean consumeCancel = !allowParentScroll || longPressReached || dragging;
-                    reset();
-                    return consumeCancel;
-                }
-                default:
-                    return !allowParentScroll;
-            }
-        }
-
-        private void reset() {
-            if (handle.getParent() != null) {
-                handle.getParent().requestDisallowInterceptTouchEvent(false);
-            }
-            pointerDown = false;
-            longPressReached = false;
-            dragging = false;
-        }
-    }
-
-    private void showAddShortcutDialog() {
-        final EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        input.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        input.setHint("Type one key");
-
-        final AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Add shortcut")
-                .setMessage("Type a key using your phone keyboard")
-                .setView(input)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", null)
-                .create();
-        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
-            @Override
-            public void onShow(DialogInterface ignored) {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                        .setOnClickListener(new View.OnClickListener() {
-                            @Override
-                            public void onClick(View view) {
-                                String value = input.getText().toString();
-                                if (value.codePointCount(0, value.length()) != 1) {
-                                    input.setError("Enter exactly one key");
-                                    return;
-                                }
-                                int keycode = value.codePointAt(0);
-                                if (Character.isISOControl(keycode)) {
-                                    input.setError("That key cannot be saved");
-                                    return;
-                                }
-                                for (Shortcut shortcut : customShortcuts) {
-                                    if (shortcut.keycode == keycode) {
-                                        Toast.makeText(TE4Activity.this, "Shortcut already exists",
-                                                Toast.LENGTH_SHORT).show();
-                                        return;
-                                    }
-                                }
-                                Shortcut shortcut = new Shortcut(shortcutLabel(keycode), keycode);
-                                customShortcuts.add(shortcut);
-                                if (!saveCustomShortcuts()) {
-                                    customShortcuts.remove(shortcut);
-                                    Toast.makeText(TE4Activity.this, "Could not save shortcut",
-                                            Toast.LENGTH_SHORT).show();
-                                    return;
-                                }
-                                renderCustomShortcuts();
-                                dialog.dismiss();
-                            }
-                        });
-                input.requestFocus();
-                if (dialog.getWindow() != null) {
-                    dialog.getWindow().setSoftInputMode(
-                            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
-                }
-            }
-        });
-        dialog.show();
-    }
-
-    private void showShortcutInfo(final Shortcut shortcut) {
-        showShortcutInfo(shortcut, true);
-    }
-
-    private void showShortcutInfo(final Shortcut shortcut, boolean allowDelete) {
-        String action;
-        try {
-            action = findShortcutActions(shortcut.keycode);
-        } catch (IOException e) {
-            Log.e("TE4", "Could not read the game's key bindings", e);
-            action = null;
-        }
-
-        String message;
-        if (action == null) {
-            message = "Could not read the game's key bindings.";
-        } else if (action.isEmpty()) {
-            message = "No action is assigned to this key in the game's Key bindings.";
-        } else {
-            message = "Assigned action(s): " + action;
-        }
-
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
-                .setTitle("Shortcut " + shortcut.label)
-                .setMessage(message)
-                .setNegativeButton("Close", null);
-        if (allowDelete) {
-            dialog.setPositiveButton("Delete shortcut", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        deleteShortcut(shortcut);
-                    }
-                });
-        }
-        dialog.show();
-    }
-
-    private void deleteShortcut(Shortcut shortcut) {
-        int index = customShortcuts.indexOf(shortcut);
-        customShortcuts.remove(shortcut);
-        if (!saveCustomShortcuts()) {
-            customShortcuts.add(index, shortcut);
-            Toast.makeText(this, "Could not save changes", Toast.LENGTH_SHORT).show();
-        }
-        renderCustomShortcuts();
-    }
-
-    private String findShortcutActions(int keycode) throws IOException {
-        if (shortcutActionBindings == null) {
-            shortcutActionBindings = loadShortcutActionBindings();
-        }
-
-        Map<String, List<String>> remappedBindings = loadRemappedKeyBindings();
-        LinkedHashSet<String> actions = new LinkedHashSet<>();
-        for (Map.Entry<String, ShortcutActionBinding> entry
-                : shortcutActionBindings.entrySet()) {
-            ShortcutActionBinding action = entry.getValue();
-            List<String> bindings = remappedBindings.containsKey(entry.getKey())
-                    ? remappedBindings.get(entry.getKey()) : action.defaultBindings;
-            for (String binding : bindings) {
-                if (isShortcutBinding(binding, keycode)) {
-                    actions.add(action.name);
-                    break;
-                }
-            }
-        }
-
-        StringBuilder description = new StringBuilder();
-        for (String action : actions) {
-            if (description.length() > 0) description.append(", ");
-            description.append(action);
-        }
-        return description.toString();
-    }
-
-    private Map<String, ShortcutActionBinding> loadShortcutActionBindings()
-            throws IOException {
-        Map<String, ShortcutActionBinding> actions = new HashMap<>();
-        readKeyBindingArchive(new File(getFilesDir(), "game/engines/te4-1.7.6.teae"),
-                actions);
-        readKeyBindingArchive(new File(getFilesDir(), "game/modules/tome-1.7.6.team"),
-                actions);
-        return actions;
-    }
-
-    private void readKeyBindingArchive(File archiveFile,
-            Map<String, ShortcutActionBinding> actions) throws IOException {
-        Pattern actionPattern = Pattern.compile("(?ms)^defineAction\\s*\\{(.*?)^\\}");
-        Pattern typePattern = Pattern.compile("(?m)^\\s*type\\s*=\\s*\"([^\"]+)\"");
-        Pattern namePattern = Pattern.compile("(?m)^\\s*name\\s*=\\s*(?:_t)?\"([^\"]+)\"");
-        Pattern defaultsPattern = Pattern.compile("(?s)\\bdefault\\s*=\\s*\\{([^}]*)\\}");
-        Pattern quotedValuePattern = Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"");
-
-        try (ZipFile archive = new ZipFile(archiveFile)) {
-            Enumeration<? extends ZipEntry> entries = archive.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
-                if (entry.isDirectory()
-                        || !entry.getName().matches("data/keybinds/[^/]+\\.lua")) {
-                    continue;
-                }
-
-                String source = readUtf8(archive.getInputStream(entry));
-                Matcher actionMatcher = actionPattern.matcher(source);
-                while (actionMatcher.find()) {
-                    String definition = actionMatcher.group(1);
-                    Matcher typeMatcher = typePattern.matcher(definition);
-                    Matcher nameMatcher = namePattern.matcher(definition);
-                    Matcher defaultsMatcher = defaultsPattern.matcher(definition);
-                    if (!typeMatcher.find() || !nameMatcher.find()
-                            || !defaultsMatcher.find()) {
-                        continue;
-                    }
-
-                    List<String> defaults = new ArrayList<>();
-                    Matcher valueMatcher = quotedValuePattern.matcher(defaultsMatcher.group(1));
-                    while (valueMatcher.find()) defaults.add(valueMatcher.group(1));
-                    actions.put(typeMatcher.group(1),
-                            new ShortcutActionBinding(nameMatcher.group(1), defaults));
-                }
-            }
-        }
-    }
-
-    private String readUtf8(InputStream input) throws IOException {
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8))) {
-            StringBuilder contents = new StringBuilder();
-            char[] buffer = new char[4096];
-            int count;
-            while ((count = reader.read(buffer)) != -1) {
-                contents.append(buffer, 0, count);
-            }
-            return contents.toString();
-        }
-    }
-
-    private Map<String, List<String>> loadRemappedKeyBindings() throws IOException {
-        Map<String, List<String>> remappedBindings = new HashMap<>();
-        File remapFile = new File(getFilesDir(), ".t-engine/4.0/tome/keybinds2.cfg");
-        if (!remapFile.isFile()) return remappedBindings;
-
-        Pattern remapPattern = Pattern.compile("^\\s*([A-Za-z0-9_]+)\\s*=\\s*\\{([^}]*)\\}");
-        Pattern quotedValuePattern = Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"");
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new FileInputStream(remapFile), java.nio.charset.StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                Matcher remapMatcher = remapPattern.matcher(line);
-                if (!remapMatcher.find()) continue;
-
-                List<String> bindings = new ArrayList<>();
-                Matcher valueMatcher = quotedValuePattern.matcher(remapMatcher.group(2));
-                while (valueMatcher.find()) bindings.add(valueMatcher.group(1));
-                remappedBindings.put(remapMatcher.group(1), bindings);
-            }
-        }
-        return remappedBindings;
-    }
-
-    private boolean isShortcutBinding(String binding, int keycode) {
-        String key = null;
-        if (binding.startsWith("sym:=")) {
-            if (!binding.endsWith(":false:false:false:false")) return false;
-            key = binding.substring(5, binding.indexOf(':', 5));
-        } else if (binding.startsWith("sym:")) {
-            if (!binding.endsWith(":false:false:false:false")) return false;
-            key = binding.substring(4, binding.indexOf(':', 4));
-        } else if (binding.startsWith("uni:")) {
-            key = binding.substring(4);
-        }
-        return key != null && key.codePointCount(0, key.length()) == 1
-                && key.codePointAt(0) == keycode;
-    }
-
-    private void loadCustomShortcuts() {
-        String saved = getSharedPreferences("te4_controls", MODE_PRIVATE)
-                .getString("shortcuts", "[]");
-        try {
-            JSONArray shortcuts = new JSONArray(saved);
-            for (int i = 0; i < shortcuts.length(); i++) {
-                int keycode = shortcuts.getInt(i);
-                if (Character.isValidCodePoint(keycode) && !Character.isISOControl(keycode)) {
-                    String label = shortcutLabel(keycode);
-                    customShortcuts.add(new Shortcut(label, keycode));
-                }
-            }
-        } catch (JSONException e) {
-            Log.e("TE4", "Could not load saved keyboard shortcuts", e);
-        }
-    }
-
-    private String shortcutLabel(int keycode) {
-        return keycode == ' ' ? "SPC" : new String(Character.toChars(keycode));
-    }
-
-    private boolean saveCustomShortcuts() {
-        JSONArray shortcuts = new JSONArray();
-        for (Shortcut shortcut : customShortcuts) {
-            shortcuts.put(shortcut.keycode);
-        }
-        if (!getSharedPreferences("te4_controls", MODE_PRIVATE).edit()
-                .putString("shortcuts", shortcuts.toString()).commit()) {
-            Log.e("TE4", "Could not save keyboard shortcuts");
-            return false;
-        }
-        return true;
-    }
-
-    private TextView makeControl(String label) {
-        TextView control = new TextView(this);
-        control.setText(label);
-        control.setTextColor(Color.WHITE);
-        control.setTextSize(13);
-        control.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        control.setGravity(Gravity.CENTER);
-        control.setBackgroundColor(0x99525252);
-        control.setClickable(true);
-        control.setFocusable(true);
-        return control;
-    }
-
-    private static final class Shortcut {
-        final String label;
-        final int keycode;
-
-        Shortcut(String label, int keycode) {
-            this.label = label;
-            this.keycode = keycode;
-        }
-    }
-
-    private static final class ShortcutActionBinding {
-        final String name;
-        final List<String> defaultBindings;
-
-        ShortcutActionBinding(String name, List<String> defaultBindings) {
-            this.name = name;
-            this.defaultBindings = defaultBindings;
-        }
-    }
-
-    private static final class DirectionPadView extends View {
-        private static final int NO_KEY = -1;
-        private static final int REPEAT_DELAY_MS = 170;
-        private static final int POSITION_HOLD_MS = 500;
-        private static final String PREFERENCES = "te4_controls";
-        private static final String[][] DIRECTIONS = {
-                { "↖", "↑", "↗" },
-                { "←", "↵", "→" },
-                { "↙", "↓", "↘" }
-        };
-        private static final int[][] KEYCODES = {
-                { SDLK_KP_7, SDLK_UP, SDLK_KP_9 },
-                { SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT },
-                { SDLK_KP_1, SDLK_DOWN, SDLK_KP_3 }
-        };
-
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Handler handler = new Handler(Looper.getMainLooper());
-        private int activeKeycode = NO_KEY;
-        private boolean pointerDown;
-        private boolean positioning;
-        private float dragOffsetX;
-        private float dragOffsetY;
-
-        private final Runnable repeatKey = new Runnable() {
-            @Override
-            public void run() {
-                if (activeKeycode != NO_KEY) {
-                    nativeSendKey(activeKeycode);
-                    handler.postDelayed(this, REPEAT_DELAY_MS);
-                }
-            }
-        };
-
-        private final Runnable beginPositioning = new Runnable() {
-            @Override
-            public void run() {
-                if (pointerDown && activeKeycode == SDLK_RETURN) {
-                    positioning = true;
-                    invalidate();
-                }
-            }
-        };
-
-        DirectionPadView(TE4Activity context) {
-            super(context);
-            setClickable(true);
-            setContentDescription("Eight-direction pad; tap the center for Enter, hold the center to move the pad");
-        }
-
-        void restorePosition() {
-            ViewGroup parent = (ViewGroup) getParent();
-            if (parent == null || parent.getWidth() == 0 || parent.getHeight() == 0) return;
-
-            android.content.SharedPreferences preferences =
-                    getContext().getSharedPreferences(PREFERENCES, android.content.Context.MODE_PRIVATE);
-            if (!preferences.contains("pad_x") || !preferences.contains("pad_y")) return;
-
-            int maxX = Math.max(0, parent.getWidth() - getWidth());
-            int maxY = Math.max(0, parent.getHeight() - getHeight());
-            moveTo(maxX * clampFraction(preferences.getFloat("pad_x", 0f)),
-                    maxY * clampFraction(preferences.getFloat("pad_y", 1f)));
-        }
-
-        private float clampFraction(float fraction) {
-            return Math.max(0f, Math.min(1f, fraction));
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float cellWidth = getWidth() / 3f;
-            float cellHeight = getHeight() / 3f;
-            float gap = dp(2);
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(dp(24));
-            paint.setTypeface(Typeface.DEFAULT_BOLD);
-
-            for (int row = 0; row < 3; row++) {
-                for (int column = 0; column < 3; column++) {
-                    int keycode = KEYCODES[row][column];
-                    if (keycode == NO_KEY) continue;
-
-                    float left = column * cellWidth + gap;
-                    float top = row * cellHeight + gap;
-                    float right = (column + 1) * cellWidth - gap;
-                    float bottom = (row + 1) * cellHeight - gap;
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(keycode == activeKeycode || (positioning && keycode == SDLK_RETURN)
-                            ? 0xCC777777 : 0x88707070);
-                    canvas.drawRoundRect(left, top, right, bottom, dp(5), dp(5), paint);
-
-                    paint.setStyle(Paint.Style.STROKE);
-                    paint.setStrokeWidth(dp(1));
-                    paint.setColor(0x99FFFFFF);
-                    canvas.drawRoundRect(left, top, right, bottom, dp(5), dp(5), paint);
-
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(Color.WHITE);
-                    String label = positioning && keycode == SDLK_RETURN
-                            ? "MOVE" : DIRECTIONS[row][column];
-                    paint.setTextSize(positioning && keycode == SDLK_RETURN ? dp(13) : dp(24));
-                    float textY = (top + bottom) / 2f
-                            - (paint.ascent() + paint.descent()) / 2f;
-                    canvas.drawText(label,
-                            (left + right) / 2f, textY, paint);
-                }
-            }
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    pointerDown = true;
-                    dragOffsetX = event.getX();
-                    dragOffsetY = event.getY();
-                    updateDirection(event.getX(), event.getY());
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    if (positioning) {
-                        moveToScreen(event.getRawX(), event.getRawY());
-                        return true;
-                    }
-                    updateDirection(event.getX(), event.getY());
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    if (activeKeycode == SDLK_RETURN && !positioning) {
-                        nativeSendKey(SDLK_RETURN);
-                    }
-                    if (positioning) savePosition();
-                    releaseDirection();
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                case MotionEvent.ACTION_POINTER_UP:
-                    if (positioning) savePosition();
-                    releaseDirection();
-                    return true;
-                default:
-                    return true;
-            }
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            handler.removeCallbacks(repeatKey);
-            handler.removeCallbacks(beginPositioning);
-            super.onDetachedFromWindow();
-        }
-
-        private void updateDirection(float x, float y) {
-            if (getWidth() == 0 || getHeight() == 0) return;
-            int column = Math.max(0, Math.min(2, (int) (x * 3 / getWidth())));
-            int row = Math.max(0, Math.min(2, (int) (y * 3 / getHeight())));
-            int nextKeycode = KEYCODES[row][column];
-            if (nextKeycode != activeKeycode) {
-                handler.removeCallbacks(repeatKey);
-                handler.removeCallbacks(beginPositioning);
-                activeKeycode = nextKeycode;
-                if (activeKeycode == SDLK_RETURN) {
-                    handler.postDelayed(beginPositioning, POSITION_HOLD_MS);
-                } else if (activeKeycode != NO_KEY) {
-                    nativeSendKey(activeKeycode);
-                    handler.postDelayed(repeatKey, REPEAT_DELAY_MS);
-                }
-            }
-            invalidate();
-        }
-
-        private void releaseDirection() {
-            handler.removeCallbacks(repeatKey);
-            handler.removeCallbacks(beginPositioning);
-            activeKeycode = NO_KEY;
-            pointerDown = false;
-            positioning = false;
-            invalidate();
-        }
-
-        private void moveToScreen(float screenX, float screenY) {
-            ViewGroup parent = (ViewGroup) getParent();
-            if (parent == null) return;
-            int[] parentLocation = new int[2];
-            parent.getLocationOnScreen(parentLocation);
-            moveTo(screenX - parentLocation[0] - dragOffsetX,
-                    screenY - parentLocation[1] - dragOffsetY);
-        }
-
-        private void moveTo(float x, float y) {
-            ViewGroup parent = (ViewGroup) getParent();
-            if (parent == null) return;
-            int maxX = Math.max(0, parent.getWidth() - getWidth());
-            int maxY = Math.max(0, parent.getHeight() - getHeight());
-            int left = Math.max(0, Math.min(maxX, Math.round(x)));
-            int top = Math.max(0, Math.min(maxY, Math.round(y)));
-            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) getLayoutParams();
-            params.gravity = Gravity.TOP | Gravity.START;
-            params.leftMargin = left;
-            params.topMargin = top;
-            params.rightMargin = 0;
-            params.bottomMargin = 0;
-            setLayoutParams(params);
-        }
-
-        private void savePosition() {
-            ViewGroup parent = (ViewGroup) getParent();
-            if (parent == null) return;
-            int maxX = Math.max(1, parent.getWidth() - getWidth());
-            int maxY = Math.max(1, parent.getHeight() - getHeight());
-            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) getLayoutParams();
-            boolean saved = getContext().getSharedPreferences(
-                    PREFERENCES, android.content.Context.MODE_PRIVATE).edit()
-                    .putFloat("pad_x", (float) params.leftMargin / maxX)
-                    .putFloat("pad_y", (float) params.topMargin / maxY)
-                    .commit();
-            if (!saved) Log.e("TE4", "Could not save direction pad position");
-        }
-
-        private float dp(float value) {
-            return value * getResources().getDisplayMetrics().density;
-        }
     }
 
     private int dp(int value) {
