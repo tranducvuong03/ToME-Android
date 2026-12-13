@@ -59,10 +59,12 @@ public final class SdlTextInputSmokeTest {
             assertNotNull(nativeThreadField.get(null));
 
             if (dismissFullScreenPrompt(instrumentation)) {
+                tapScreen(instrumentation, context, 0.76f, 0.46f);
                 SystemClock.sleep(3000);
             } else {
                 SystemClock.sleep(5000);
             }
+            tapScreen(instrumentation, context, 0.414f, 0.674f);
             SystemClock.sleep(10_000);
             Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(screenshot);
@@ -148,5 +150,32 @@ public final class SdlTextInputSmokeTest {
             if (clickText(node.getChild(i), text)) return true;
         }
         return false;
+    }
+
+    private static void tapScreen(android.app.Instrumentation instrumentation,
+            Context context, float xFraction, float yFraction) {
+        int width = context.getResources().getDisplayMetrics().widthPixels;
+        int height = context.getResources().getDisplayMetrics().heightPixels;
+        float x = width * xFraction;
+        float y = height * yFraction;
+        long downTime = SystemClock.uptimeMillis();
+        android.app.UiAutomation automation = instrumentation.getUiAutomation();
+
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(
+                downTime, downTime, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        try {
+            assertTrue(automation.injectInputEvent(down, true));
+        } finally {
+            down.recycle();
+        }
+
+        long upTime = SystemClock.uptimeMillis();
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(
+                downTime, upTime, android.view.MotionEvent.ACTION_UP, x, y, 0);
+        try {
+            assertTrue(automation.injectInputEvent(up, true));
+        } finally {
+            up.recycle();
+        }
     }
 }
