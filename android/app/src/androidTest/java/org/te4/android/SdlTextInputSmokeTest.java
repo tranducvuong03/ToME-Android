@@ -3,6 +3,8 @@ package org.te4.android;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -14,6 +16,8 @@ import org.libsdl.app.SDLActivity;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 
 import static org.junit.Assert.assertEquals;
@@ -35,6 +39,29 @@ public final class SdlTextInputSmokeTest {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         final Activity activity = instrumentation.startActivitySync(intent);
         try {
+            Field gameDataReadyField = TE4Activity.class.getDeclaredField("gameDataReady");
+            gameDataReadyField.setAccessible(true);
+            Field nativeThreadField = SDLActivity.class.getDeclaredField("mSDLThread");
+            nativeThreadField.setAccessible(true);
+
+            long deadline = SystemClock.uptimeMillis() + 120_000;
+            while (SystemClock.uptimeMillis() < deadline
+                    && (!gameDataReadyField.getBoolean(activity)
+                    || nativeThreadField.get(null) == null)) {
+                SystemClock.sleep(250);
+            }
+            assertTrue(gameDataReadyField.getBoolean(activity));
+            assertNotNull(nativeThreadField.get(null));
+
+            SystemClock.sleep(5000);
+            Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(screenshot);
+            File screenshotFile = new File(context.getCacheDir(), "te4-login-screen.png");
+            try (FileOutputStream stream = new FileOutputStream(screenshotFile)) {
+                assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, stream));
+            }
+            assertTrue(screenshotFile.length() > 0);
+
             assertTrue(SDLActivity.showTextInput(0, 0, 1, 1));
             instrumentation.waitForIdleSync();
 
