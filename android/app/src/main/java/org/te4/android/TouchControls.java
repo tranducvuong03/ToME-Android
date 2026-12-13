@@ -210,7 +210,7 @@ final class TouchControls {
         addonsButtonLayout.rightMargin = dp(6);
         addonsButtonLayout.topMargin = dp(6);
         activity.addContentView(addonsButton, addonsButtonLayout);
-        addonsButton.setVisibility(View.VISIBLE);
+        setUtilityButtonsVisible(false);
 
     }
 

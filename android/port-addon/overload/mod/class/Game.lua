@@ -61,6 +61,8 @@ local MapMenu = require "mod.dialogs.MapMenu"
 
 module(..., package.seeall, class.inherit(engine.GameTurnBased, engine.interface.GameMusic, engine.interface.GameSound, engine.interface.GameTargeting))
 
+core.game.setDlcButtonVisible(false)
+
 -- Difficulty settings
 -- Adjustments handled in _M:loaded, _M:noStairsTime, NPC:addedToLevel, Actor::on_set_temporary_effect,
 -- data.damage_types (setDefaultProjector), GameState:zoneCheckBackupGuardian

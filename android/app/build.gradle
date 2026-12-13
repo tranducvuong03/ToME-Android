@@ -69,6 +69,11 @@ tasks.register("packageAndroidBootAddon", Zip) {
     from(new File(engineRoot, "android/boot-addon"))
     from(new File(engineRoot, "android/port-addon/overload/engine/ui/Textbox.lua")) {
         into "overload/engine/ui"
+        filter { line ->
+            line == "module(..., package.seeall, class.inherit(WithTitle, Focusable))"
+                ? line + "\ncore.game.setDlcButtonVisible(true)"
+                : line
+        }
     }
 }
 
