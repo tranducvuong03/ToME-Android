@@ -58,13 +58,13 @@ public final class SdlTextInputSmokeTest {
             assertTrue(gameDataReadyField.getBoolean(activity));
             assertNotNull(nativeThreadField.get(null));
 
-            if (dismissFullScreenPrompt(instrumentation)) {
-                tapScreen(instrumentation, context, 0.76f, 0.46f);
-                SystemClock.sleep(3000);
-            } else {
-                SystemClock.sleep(5000);
-            }
-            tapScreen(instrumentation, context, 0.414f, 0.674f);
+            Bitmap initialScreen = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(initialScreen);
+            int screenWidth = initialScreen.getWidth();
+            int screenHeight = initialScreen.getHeight();
+            initialScreen.recycle();
+            dismissFullScreenPrompt(instrumentation);
+            tapScreen(instrumentation, screenWidth, screenHeight, 0.76f, 0.46f);
             SystemClock.sleep(10_000);
             Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(screenshot);
@@ -153,9 +153,7 @@ public final class SdlTextInputSmokeTest {
     }
 
     private static void tapScreen(android.app.Instrumentation instrumentation,
-            Context context, float xFraction, float yFraction) {
-        int width = context.getResources().getDisplayMetrics().widthPixels;
-        int height = context.getResources().getDisplayMetrics().heightPixels;
+            int width, int height, float xFraction, float yFraction) {
         float x = width * xFraction;
         float y = height * yFraction;
         long downTime = SystemClock.uptimeMillis();
