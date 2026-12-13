@@ -65,7 +65,9 @@ public final class SdlTextInputSmokeTest {
             initialScreen.recycle();
             dismissFullScreenPrompt(instrumentation);
             tapScreen(instrumentation, screenWidth, screenHeight, 0.76f, 0.46f);
-            SystemClock.sleep(10_000);
+            SystemClock.sleep(3000);
+            tapScreen(instrumentation, screenWidth, screenHeight, 0.414f, 0.674f);
+            SystemClock.sleep(5000);
             Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(screenshot);
             ContentValues screenshotValues = new ContentValues();
