@@ -71,9 +71,8 @@ jobs:
           script: |
             adb shell svc wifi disable
             adb shell svc data disable
-            set +e
-            gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest
-            test_status=$?
+            gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest || test_status=$?
+            test_status=${test_status:-0}
             adb pull /sdcard/Download/te4-login-screen.png "$RUNNER_TEMP/te4-login-screen.png" || true
             adb pull /sdcard/Download/te4-login-screen-after-input.png "$RUNNER_TEMP/te4-login-screen-after-input.png" || true
             exit "$test_status"
