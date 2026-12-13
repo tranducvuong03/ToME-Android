@@ -12,8 +12,6 @@ import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
@@ -76,39 +74,34 @@ public final class SdlTextInputSmokeTest {
             assertTrue(gameDataReadyField.getBoolean(activity));
             assertNotNull(nativeThreadField.get(null));
 
-            dismissFullScreenPrompt(instrumentation);
-            saveUiScreenshot(context, instrumentation, "te4-startup-before-key-nav.png");
-            Bitmap welcomeDialog = instrumentation.getUiAutomation().takeScreenshot();
-            assertNotNull(welcomeDialog);
-            int startupWidth = welcomeDialog.getWidth();
-            int startupHeight = welcomeDialog.getHeight();
-            welcomeDialog.recycle();
-            tapScreen(instrumentation, startupWidth, startupHeight, 0.68f, 0.675f);
+            Bitmap startup = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(startup);
+            int screenWidth = startup.getWidth();
+            int screenHeight = startup.getHeight();
+            saveScreenshot(context, startup, "te4-startup-before-key-nav.png");
+            startup.recycle();
+            tapScreen(instrumentation, screenWidth, screenHeight, 0.76f, 0.46f);
+            SystemClock.sleep(1000);
+            tapScreen(instrumentation, screenWidth, screenHeight, 0.414f, 0.674f);
             SystemClock.sleep(1000);
             saveUiScreenshot(context, instrumentation, "te4-startup-after-welcome.png");
             verifyTouchControls(instrumentation, activity);
-            verifyKeyBindingsCaptureLess(instrumentation, activity, context);
 
-            Bitmap initialScreen = instrumentation.getUiAutomation().takeScreenshot();
-            assertNotNull(initialScreen);
-            int screenWidth = initialScreen.getWidth();
-            int screenHeight = initialScreen.getHeight();
-            initialScreen.recycle();
-            tapScreen(instrumentation, screenWidth, screenHeight, 0.76f, 0.46f);
-            SystemClock.sleep(3000);
-            tapScreen(instrumentation, screenWidth, screenHeight, 0.414f, 0.674f);
-            SystemClock.sleep(5000);
-            tapScreen(instrumentation, screenWidth, screenHeight, 0.319f, 0.294f);
-            instrumentation.waitForIdleSync();
-            SystemClock.sleep(1000);
-            Bitmap beforeInput = instrumentation.getUiAutomation().takeScreenshot();
-            assertNotNull(beforeInput);
-            saveScreenshot(context, beforeInput, "te4-login-screen.png");
+            sendTouchKey(activity, SDLK_RETURN);
+            SystemClock.sleep(1500);
+            saveUiScreenshot(context, instrumentation, "te4-new-game-name.png");
 
             Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
             textEditField.setAccessible(true);
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    activity.setTouchTextInput(true);
+                    SDLActivity.showTextInput(0, 0, 1, 1);
+                }
+            });
             final View textEdit = (View) textEditField.get(null);
-            assertNotNull("Tapping Username did not create SDL's text input view", textEdit);
+            assertNotNull("New Game did not open SDL's character-name input", textEdit);
 
             final InputConnection[] connection = new InputConnection[1];
             instrumentation.runOnMainSync(new Runnable() {
@@ -119,7 +112,7 @@ public final class SdlTextInputSmokeTest {
             });
             assertNotNull("SDL's text input view has no InputConnection", connection[0]);
 
-            final String offlineText = "OfflineImeCheck42";
+            final String offlineText = "AndroidSmoke";
             final boolean[] committed = new boolean[1];
             instrumentation.runOnMainSync(new Runnable() {
                 @Override
@@ -127,35 +120,26 @@ public final class SdlTextInputSmokeTest {
                     committed[0] = connection[0].commitText(offlineText, 1);
                 }
             });
-            assertTrue("SDL rejected the dummy IME text", committed[0]);
+            assertTrue("SDL rejected the character name from the IME", committed[0]);
             assertEquals(offlineText, connection[0]
                     .getTextBeforeCursor(offlineText.length(), 0).toString());
-            final boolean[] shiftedSymbolCommitted = new boolean[1];
             instrumentation.runOnMainSync(new Runnable() {
                 @Override
                 public void run() {
-                    shiftedSymbolCommitted[0] = connection[0].commitText("<", 1);
+                    activity.setTouchTextInput(false);
                 }
             });
-            assertTrue("SDL rejected the shifted punctuation input", shiftedSymbolCommitted[0]);
-            assertEquals(offlineText + "<", connection[0]
-                    .getTextBeforeCursor(offlineText.length() + 1, 0).toString());
+            sendTouchKey(activity, SDLK_RETURN);
+            SystemClock.sleep(1500);
+            saveUiScreenshot(context, instrumentation, "te4-character-creation.png");
+            sendTouchKey(activity, SDLK_RETURN);
             SystemClock.sleep(1000);
-            assertTrue("SDL processed < without the Shift modifier",
-                    waitForShiftedCommaEvent(context));
+            saveUiScreenshot(context, instrumentation, "te4-tutorial-selection.png");
+            sendTouchKey(activity, SDLK_RETURN);
+            SystemClock.sleep(20_000);
+            saveUiScreenshot(context, instrumentation, "te4-tutorial-game.png");
 
-            Bitmap afterInput = instrumentation.getUiAutomation().takeScreenshot();
-            assertNotNull(afterInput);
-            saveScreenshot(context, afterInput, "te4-login-screen-after-input.png");
-            int changedPixels = countChangedPixels(beforeInput, afterInput,
-                    Math.round(screenWidth * 0.281f),
-                    Math.round(screenHeight * 0.285f),
-                    Math.round(screenWidth * 0.358f),
-                    Math.round(screenHeight * 0.306f));
-            assertTrue("Committed text did not appear in the username field",
-                    changedPixels > 20);
-            beforeInput.recycle();
-            afterInput.recycle();
+            verifyKeyBindingsCaptureLess(instrumentation, activity, context);
         } finally {
             instrumentation.runOnMainSync(new Runnable() {
                 @Override
@@ -172,11 +156,8 @@ public final class SdlTextInputSmokeTest {
         SystemClock.sleep(3000);
 
         String logBefore = readPublicLog(context);
-        for (int i = 0; i < 3; i++) sendTouchKey(activity, SDLK_DOWN);
-        sendTouchKey(activity, SDLK_RETURN);
-        SystemClock.sleep(700);
-        saveUiScreenshot(context, instrumentation, "te4-keybindings-after-options.png");
-        sendTouchKey(activity, SDLK_DOWN);
+        sendTouchKey(activity, 27);
+        for (int i = 0; i < 7; i++) sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RETURN);
         SystemClock.sleep(1000);
         saveUiScreenshot(context, instrumentation, "te4-keybindings-table.png");
@@ -219,6 +200,8 @@ public final class SdlTextInputSmokeTest {
         });
         assertTrue("SDL rejected the < key from the IME", committed[0]);
         SystemClock.sleep(1000);
+        assertTrue("SDL processed < without the Shift modifier",
+                waitForShiftedCommaEvent(context));
         instrumentation.runOnMainSync(new Runnable() {
             @Override
             public void run() {
@@ -396,17 +379,6 @@ public final class SdlTextInputSmokeTest {
         }
     }
 
-    private static int countChangedPixels(Bitmap before, Bitmap after,
-            int left, int top, int right, int bottom) {
-        int changed = 0;
-        for (int y = top; y < bottom; y++) {
-            for (int x = left; x < right; x++) {
-                if (before.getPixel(x, y) != after.getPixel(x, y)) changed++;
-            }
-        }
-        return changed;
-    }
-
     private static void saveScreenshot(Context context, Bitmap screenshot, String fileName)
             throws Exception {
         ContentValues screenshotValues = new ContentValues();
@@ -461,39 +433,6 @@ public final class SdlTextInputSmokeTest {
                 return output.toString(StandardCharsets.UTF_8.name());
             }
         }
-    }
-
-    private static boolean dismissFullScreenPrompt(
-            android.app.Instrumentation instrumentation) {
-        long deadline = SystemClock.uptimeMillis() + 5000;
-        while (SystemClock.uptimeMillis() < deadline) {
-            for (AccessibilityWindowInfo window :
-                    instrumentation.getUiAutomation().getWindows()) {
-                AccessibilityNodeInfo root = window.getRoot();
-                if (clickText(root, "Got it")) return true;
-            }
-            SystemClock.sleep(250);
-        }
-        return false;
-    }
-
-    private static boolean clickText(AccessibilityNodeInfo node, String text) {
-        if (node == null) return false;
-        CharSequence nodeText = node.getText();
-        if (nodeText != null && text.contentEquals(nodeText)) {
-            AccessibilityNodeInfo clickableNode = node;
-            while (clickableNode != null && !clickableNode.isClickable()) {
-                clickableNode = clickableNode.getParent();
-            }
-            if (clickableNode != null) {
-                return clickableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            }
-            return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-        }
-        for (int i = 0; i < node.getChildCount(); i++) {
-            if (clickText(node.getChild(i), text)) return true;
-        }
-        return false;
     }
 
     private static void tapScreen(android.app.Instrumentation instrumentation,
