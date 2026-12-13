@@ -58,8 +58,12 @@ public final class SdlTextInputSmokeTest {
             assertTrue(gameDataReadyField.getBoolean(activity));
             assertNotNull(nativeThreadField.get(null));
 
-            dismissFullScreenPrompt(instrumentation);
-            SystemClock.sleep(5000);
+            if (dismissFullScreenPrompt(instrumentation)) {
+                SystemClock.sleep(3000);
+            } else {
+                SystemClock.sleep(5000);
+            }
+            SystemClock.sleep(10_000);
             Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(screenshot);
             ContentValues screenshotValues = new ContentValues();
@@ -113,23 +117,31 @@ public final class SdlTextInputSmokeTest {
         }
     }
 
-    private static void dismissFullScreenPrompt(
+    private static boolean dismissFullScreenPrompt(
             android.app.Instrumentation instrumentation) {
         long deadline = SystemClock.uptimeMillis() + 5000;
         while (SystemClock.uptimeMillis() < deadline) {
             for (AccessibilityWindowInfo window :
                     instrumentation.getUiAutomation().getWindows()) {
                 AccessibilityNodeInfo root = window.getRoot();
-                if (clickText(root, "Got it")) return;
+                if (clickText(root, "Got it")) return true;
             }
             SystemClock.sleep(250);
         }
+        return false;
     }
 
     private static boolean clickText(AccessibilityNodeInfo node, String text) {
         if (node == null) return false;
         CharSequence nodeText = node.getText();
         if (nodeText != null && text.contentEquals(nodeText)) {
+            AccessibilityNodeInfo clickableNode = node;
+            while (clickableNode != null && !clickableNode.isClickable()) {
+                clickableNode = clickableNode.getParent();
+            }
+            if (clickableNode != null) {
+                return clickableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            }
             return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
         for (int i = 0; i < node.getChildCount(); i++) {
