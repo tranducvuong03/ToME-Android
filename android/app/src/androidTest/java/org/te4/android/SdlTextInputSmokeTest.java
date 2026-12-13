@@ -11,10 +11,15 @@ import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -32,6 +37,7 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -48,6 +54,8 @@ public final class SdlTextInputSmokeTest {
         Context context = instrumentation.getTargetContext();
         assertTrue(context.getSharedPreferences("te4_controls", Context.MODE_PRIVATE).edit()
                 .putBoolean("initial_storage_picker_skipped", true)
+                .putBoolean("control_toolbar_expanded", false)
+                .putBoolean("mouse_buttons_visible", true)
                 .commit());
 
         Intent intent = new Intent(context, TE4Activity.class);
@@ -68,12 +76,15 @@ public final class SdlTextInputSmokeTest {
             assertTrue(gameDataReadyField.getBoolean(activity));
             assertNotNull(nativeThreadField.get(null));
 
+            dismissFullScreenPrompt(instrumentation);
+            verifyTouchControls(instrumentation, activity);
+            verifyKeyBindingsCaptureLess(instrumentation, activity, context);
+
             Bitmap initialScreen = instrumentation.getUiAutomation().takeScreenshot();
             assertNotNull(initialScreen);
             int screenWidth = initialScreen.getWidth();
             int screenHeight = initialScreen.getHeight();
             initialScreen.recycle();
-            dismissFullScreenPrompt(instrumentation);
             tapScreen(instrumentation, screenWidth, screenHeight, 0.76f, 0.46f);
             SystemClock.sleep(3000);
             tapScreen(instrumentation, screenWidth, screenHeight, 0.414f, 0.674f);
@@ -146,109 +157,200 @@ public final class SdlTextInputSmokeTest {
         }
     }
 
-    @Test
-    public void keyBindingsCaptureLessAsUnicodeFromIme() throws Exception {
-        android.app.Instrumentation instrumentation =
-                InstrumentationRegistry.getInstrumentation();
-        Context context = instrumentation.getTargetContext();
-        assertTrue(context.getSharedPreferences("te4_controls", Context.MODE_PRIVATE).edit()
-                .putBoolean("initial_storage_picker_skipped", true)
-                .commit());
+    private static void verifyKeyBindingsCaptureLess(
+            final android.app.Instrumentation instrumentation,
+            final TE4Activity activity, Context context) throws Exception {
+        SystemClock.sleep(3000);
 
-        Intent intent = new Intent(context, TE4Activity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        final Activity activity = instrumentation.startActivitySync(intent);
-        try {
-            Field gameDataReadyField = TE4Activity.class.getDeclaredField("gameDataReady");
-            gameDataReadyField.setAccessible(true);
-            Field nativeThreadField = SDLActivity.class.getDeclaredField("mSDLThread");
-            nativeThreadField.setAccessible(true);
-            long startupDeadline = SystemClock.uptimeMillis() + 120_000;
-            while (SystemClock.uptimeMillis() < startupDeadline
-                    && (!gameDataReadyField.getBoolean(activity)
-                    || nativeThreadField.get(null) == null)) {
-                SystemClock.sleep(250);
+        String logBefore = readPublicLog(context);
+        for (int i = 0; i < 3; i++) sendTouchKey(activity, SDLK_DOWN);
+        sendTouchKey(activity, SDLK_RETURN);
+        SystemClock.sleep(700);
+        sendTouchKey(activity, SDLK_DOWN);
+        sendTouchKey(activity, SDLK_RETURN);
+        SystemClock.sleep(1000);
+        sendTouchKey(activity, SDLK_DOWN);
+        sendTouchKey(activity, SDLK_DOWN);
+        sendTouchKey(activity, SDLK_RIGHT);
+        sendTouchKey(activity, SDLK_RETURN);
+        SystemClock.sleep(500);
+
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                activity.setTouchTextInput(true);
+                SDLActivity.showTextInput(0, 0, 1, 1);
             }
-            assertTrue(gameDataReadyField.getBoolean(activity));
-            assertNotNull(nativeThreadField.get(null));
-            dismissFullScreenPrompt(instrumentation);
-            SystemClock.sleep(3000);
+        });
+        Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
+        textEditField.setAccessible(true);
+        final View textEdit = (View) textEditField.get(null);
+        assertNotNull("SDL did not create its text input view", textEdit);
+        final InputConnection[] connection = new InputConnection[1];
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                connection[0] = textEdit.onCreateInputConnection(new EditorInfo());
+            }
+        });
+        assertNotNull("SDL's text input view has no InputConnection", connection[0]);
+        final boolean[] committed = new boolean[1];
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                committed[0] = connection[0].commitText("<", 1);
+            }
+        });
+        assertTrue("SDL rejected the < key from the IME", committed[0]);
+        SystemClock.sleep(1000);
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                activity.setTouchTextInput(false);
+            }
+        });
 
-            String logBefore = readPublicLog(context);
-            for (int i = 0; i < 3; i++) sendTouchKey(activity, SDLK_DOWN);
-            sendTouchKey(activity, SDLK_RETURN);
-            SystemClock.sleep(700);
-            sendTouchKey(activity, SDLK_DOWN);
-            sendTouchKey(activity, SDLK_RETURN);
-            SystemClock.sleep(1000);
-            sendTouchKey(activity, SDLK_DOWN);
-            sendTouchKey(activity, SDLK_DOWN);
-            sendTouchKey(activity, SDLK_RIGHT);
-            sendTouchKey(activity, SDLK_RETURN);
-            SystemClock.sleep(500);
+        String logAfterBinding = waitForKeyBindingLog(context, logBefore);
+        String newLog = logAfterBinding.substring(Math.min(logBefore.length(),
+                logAfterBinding.length()));
+        assertTrue("The IME event did not include Shift+Comma",
+                newLog.contains("Android key snapshot scancode=54 shift=1"));
+        assertTrue("Key Bindings did not save the entered character as uni:<",
+                newLog.contains("to uni:<"));
 
-            instrumentation.runOnMainSync(new Runnable() {
-                @Override
-                public void run() {
-                    activity.setTouchTextInput(true);
-                    SDLActivity.showTextInput(0, 0, 1, 1);
-                }
-            });
-            Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
-            textEditField.setAccessible(true);
-            final View textEdit = (View) textEditField.get(null);
-            assertNotNull("SDL did not create its text input view", textEdit);
-            final InputConnection[] connection = new InputConnection[1];
-            instrumentation.runOnMainSync(new Runnable() {
-                @Override
-                public void run() {
-                    connection[0] = textEdit.onCreateInputConnection(new EditorInfo());
-                }
-            });
-            assertNotNull("SDL's text input view has no InputConnection", connection[0]);
-            final boolean[] committed = new boolean[1];
-            instrumentation.runOnMainSync(new Runnable() {
-                @Override
-                public void run() {
-                    committed[0] = connection[0].commitText("<", 1);
-                }
-            });
-            assertTrue("SDL rejected the < key from the IME", committed[0]);
-            SystemClock.sleep(1000);
-            instrumentation.runOnMainSync(new Runnable() {
-                @Override
-                public void run() {
-                    activity.setTouchTextInput(false);
-                }
-            });
+        Bitmap keyBindingsScreen = instrumentation.getUiAutomation().takeScreenshot();
+        assertNotNull(keyBindingsScreen);
+        saveScreenshot(context, keyBindingsScreen, "te4-keybindings-after-less.png");
+        keyBindingsScreen.recycle();
 
-            String logAfterBinding = waitForKeyBindingLog(context, logBefore);
-            String newLog = logAfterBinding.substring(Math.min(logBefore.length(),
-                    logAfterBinding.length()));
-            assertTrue("The IME event did not include Shift+Comma",
-                    newLog.contains("Android key snapshot scancode=54 shift=1"));
-            assertTrue("Key Bindings did not save the entered character as uni:<",
-                    newLog.contains("to uni:<"));
+        sendTouchKey(activity, 27);
+        sendTouchKey(activity, 27);
+        SystemClock.sleep(500);
+        File remapFile = new File(context.getFilesDir(),
+                ".t-engine/4.0/tome/keybinds2.cfg");
+        assertTrue("Key Bindings did not save the new binding", remapFile.isFile());
+        assertTrue("Saved binding does not preserve <", readUtf8(remapFile).contains("uni:<"));
+    }
 
-            Bitmap keyBindingsScreen = instrumentation.getUiAutomation().takeScreenshot();
-            assertNotNull(keyBindingsScreen);
-            saveScreenshot(context, keyBindingsScreen, "te4-keybindings-after-less.png");
-            keyBindingsScreen.recycle();
-
-            sendTouchKey(activity, 27);
-            SystemClock.sleep(500);
-            File remapFile = new File(context.getFilesDir(),
-                    ".t-engine/4.0/tome/keybinds2.cfg");
-            assertTrue("Key Bindings did not save the new binding", remapFile.isFile());
-            assertTrue("Saved binding does not preserve <", readUtf8(remapFile).contains("uni:<"));
-        } finally {
-            instrumentation.runOnMainSync(new Runnable() {
-                @Override
-                public void run() {
-                    activity.finish();
-                }
-            });
+    private static void verifyTouchControls(
+            final android.app.Instrumentation instrumentation, final Activity activity) {
+        FrameLayout root = activity.findViewById(android.R.id.content);
+        HorizontalScrollView shortcutBar = null;
+        long controlsDeadline = SystemClock.uptimeMillis() + 10_000;
+        while (shortcutBar == null && SystemClock.uptimeMillis() < controlsDeadline) {
+            shortcutBar = (HorizontalScrollView) findByDescription(root,
+                    "Shortcut bar; swipe horizontally to scroll; hold a built-in key to move the bar");
+            if (shortcutBar == null) SystemClock.sleep(100);
         }
+        assertNotNull(shortcutBar);
+        LinearLayout keys = (LinearLayout) shortcutBar.getChildAt(0);
+        String[] expectedLabels = {
+            "⌨", "+", "ESC", "TAB", "g", "i", "p", "r",
+            "PGUP", "PGDN", "CTRL", "SHIFT"
+        };
+        assertTrue(keys.getChildCount() >= expectedLabels.length);
+        for (int i = 0; i < expectedLabels.length; i++) {
+            assertEquals(expectedLabels[i], ((TextView) keys.getChildAt(i)).getText().toString());
+        }
+        long layoutDeadline = SystemClock.uptimeMillis() + 10_000;
+        while (SystemClock.uptimeMillis() < layoutDeadline
+                && (shortcutBar.getWidth() == 0
+                || keys.getChildAt(expectedLabels.length - 1).getRight()
+                        > shortcutBar.getWidth() + shortcutBar.getScrollX())) {
+            SystemClock.sleep(100);
+        }
+        assertTrue(shortcutBar.getWidth() > 0);
+        assertTrue(keys.getChildAt(expectedLabels.length - 1).getRight()
+                <= shortcutBar.getWidth() + shortcutBar.getScrollX());
+        for (int i = 2; i < expectedLabels.length; i++) {
+            String label = ((TextView) keys.getChildAt(i)).getText().toString();
+            assertFalse("<".equals(label) || ">".equals(label)
+                    || "LEFT".equals(label) || "RIGHT".equals(label));
+        }
+
+        final View toolbarToggle = findByDescription(root,
+                "Expand or collapse the touch-control toolbar");
+        final LinearLayout toolbarButtons = (LinearLayout) findByDescription(root,
+                "Touch-control toolbar buttons");
+        assertNotNull(toolbarToggle);
+        assertNotNull(toolbarButtons);
+        assertEquals(View.GONE, toolbarButtons.getVisibility());
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                toolbarToggle.performClick();
+            }
+        });
+        assertEquals(View.VISIBLE, toolbarButtons.getVisibility());
+        assertEquals("BAR", ((TextView) toolbarButtons.getChildAt(0)).getText().toString());
+        assertEquals("PAD", ((TextView) toolbarButtons.getChildAt(1)).getText().toString());
+        assertEquals("MOUSE", ((TextView) toolbarButtons.getChildAt(2)).getText().toString());
+
+        final LinearLayout mouseButtons = (LinearLayout) findByDescription(root,
+                "Separate left and right mouse buttons");
+        final View mouseToggle = toolbarButtons.getChildAt(2);
+        assertNotNull(mouseButtons);
+        assertEquals(View.VISIBLE, mouseButtons.getVisibility());
+        assertEquals("LEFT", ((TextView) mouseButtons.getChildAt(0)).getText().toString());
+        assertEquals("RIGHT", ((TextView) mouseButtons.getChildAt(1)).getText().toString());
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                mouseToggle.performClick();
+            }
+        });
+        assertEquals(View.GONE, mouseButtons.getVisibility());
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                mouseToggle.performClick();
+            }
+        });
+        assertEquals(View.VISIBLE, mouseButtons.getVisibility());
+
+        final TextView controlModifier = findShortcut(keys, "CTRL");
+        final TextView shiftModifier = findShortcut(keys, "SHIFT");
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                controlModifier.performClick();
+                shiftModifier.performClick();
+            }
+        });
+        assertTrue(controlModifier.isActivated());
+        assertTrue(shiftModifier.isActivated());
+        assertTrue(controlModifier.getContentDescription().toString().contains("active"));
+        assertTrue(shiftModifier.getContentDescription().toString().contains("active"));
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                controlModifier.performClick();
+                shiftModifier.performClick();
+                toolbarToggle.performClick();
+            }
+        });
+        assertFalse(controlModifier.isActivated());
+        assertFalse(shiftModifier.isActivated());
+        assertEquals(View.GONE, toolbarButtons.getVisibility());
+    }
+
+    private static View findByDescription(View view, String description) {
+        if (description.equals(view.getContentDescription())) return view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View match = findByDescription(group.getChildAt(i), description);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private static TextView findShortcut(LinearLayout keys, String label) {
+        for (int i = 0; i < keys.getChildCount(); i++) {
+            TextView control = (TextView) keys.getChildAt(i);
+            if (label.contentEquals(control.getText())) return control;
+        }
+        throw new AssertionError("Shortcut not found: " + label);
     }
 
     private static void sendTouchKey(TE4Activity activity, int keycode) {
