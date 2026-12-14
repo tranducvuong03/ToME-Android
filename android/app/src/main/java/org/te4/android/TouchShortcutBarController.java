@@ -29,7 +29,7 @@ import org.json.JSONException;
 
 final class TouchShortcutBarController {
     private static final int MAX_VISIBLE_SHORTCUT_KEYS = 8;
-    private static final int SHORTCUT_UTILITY_COUNT = 2;
+    private static final int SHORTCUT_UTILITY_COUNT = 1;
     private static final String PREFERENCES = "te4_controls";
     private static final String KEYBOARD_TYPE_PREFERENCE = "keyboard_type";
     private static final String KEYBOARD_TYPE_PHONE = "phone";
@@ -112,6 +112,31 @@ final class TouchShortcutBarController {
         if (shortcutBar.getParent() == contentRoot) shortcutBar.bringToFront();
     }
 
+    void refresh() {
+        render();
+    }
+
+    TextView createKeyboardControl() {
+        final TextView control = controls.makeControl("⌨");
+        control.setTextSize(20);
+        control.setContentDescription(
+                "Open saved keyboard; hold to choose phone or PC keyboard");
+        control.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                openSelectedKeyboard();
+            }
+        });
+        control.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View view) {
+                showKeyboardPicker();
+                return true;
+            }
+        });
+        return control;
+    }
+
     void clearTouchModifiers() {
         if (!controlModifierActive && !shiftModifierActive) return;
         controlModifierActive = false;
@@ -121,13 +146,8 @@ final class TouchShortcutBarController {
         activity.setTouchModifiers(false, false);
     }
 
-    private void addControl(LinearLayout row, String label, final int keycode, boolean keyboard) {
+    private void addControl(LinearLayout row, String label, final int keycode) {
         TextView control = controls.makeControl(label);
-        if (keyboard) {
-            control.setTextSize(20);
-            control.setContentDescription(
-                    "Open saved keyboard; hold to choose phone or PC keyboard");
-        }
         LinearLayout.LayoutParams params =
                 new LinearLayout.LayoutParams(getShortcutButtonWidth(), controls.dp(38));
         params.setMargins(controls.dp(2), 0, controls.dp(2), 0);
@@ -135,32 +155,19 @@ final class TouchShortcutBarController {
         control.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if (keyboard) {
-                    openSelectedKeyboard();
-                } else {
-                    activity.sendTouchKey(keycode);
-                }
+                activity.sendTouchKey(keycode);
             }
         });
-        Runnable showAction = null;
-        if (!keyboard && keycode >= 0) {
-            final Shortcut shortcut = new Shortcut(label, keycode);
-            control.setContentDescription(
-                    "Send " + label + "; hold to view its game action; cannot be deleted");
-            showAction = new Runnable() {
-                @Override
-                public void run() {
-                    showShortcutInfo(shortcut, false);
-                }
+
+        final Shortcut shortcut = new Shortcut(label, keycode);
+        control.setContentDescription(
+                "Send " + label + "; hold to view its game action; cannot be deleted");
+        Runnable showAction = new Runnable() {
+            @Override
+            public void run() {
+                showShortcutInfo(shortcut, false);
             };
-        } else if (keyboard) {
-            showAction = new Runnable() {
-                @Override
-                public void run() {
-                    showKeyboardPicker();
-                }
-            };
-        }
+        };
         controls.attachDragHandle(control, shortcutBar, "shortcut_bar",
                 false, true, showAction);
     }
@@ -199,16 +206,15 @@ final class TouchShortcutBarController {
 
     private void render() {
         shortcutKeys.removeAllViews();
-        addControl(shortcutKeys, "⌨", 0, true);
         addAddShortcutControl();
-        addControl(shortcutKeys, "ESC", 27, false);
-        addControl(shortcutKeys, "TAB", 9, false);
-        addControl(shortcutKeys, "g", 'g', false);
-        addControl(shortcutKeys, "i", 'i', false);
-        addControl(shortcutKeys, "p", 'p', false);
-        addControl(shortcutKeys, "r", 'r', false);
-        addControl(shortcutKeys, "PGUP", SDLK_PAGEUP, false);
-        addControl(shortcutKeys, "PGDN", SDLK_PAGEDOWN, false);
+        addControl(shortcutKeys, "ESC", 27);
+        addControl(shortcutKeys, "TAB", 9);
+        addControl(shortcutKeys, "g", 'g');
+        addControl(shortcutKeys, "i", 'i');
+        addControl(shortcutKeys, "p", 'p');
+        addControl(shortcutKeys, "r", 'r');
+        addControl(shortcutKeys, "PGUP", SDLK_PAGEUP);
+        addControl(shortcutKeys, "PGDN", SDLK_PAGEDOWN);
         addModifierControl(shortcutKeys, "CTRL", true);
         addModifierControl(shortcutKeys, "SHIFT", false);
 

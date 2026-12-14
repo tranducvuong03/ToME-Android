@@ -111,6 +111,16 @@ public final class SdlTextInputSmokeTest {
             assertNotNull("Could not refocus the Username field", textEdit);
             hideImeOnly(instrumentation, activity, textEdit);
 
+            final View toolbarToggle = findByDescription(
+                    activity.findViewById(android.R.id.content),
+                    "Expand or collapse the touch-control toolbar");
+            assertNotNull("Touch-control toolbar toggle is missing", toolbarToggle);
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    toolbarToggle.performClick();
+                }
+            });
             final View keyboardToggle = findByDescription(
                     activity.findViewById(android.R.id.content),
                     "Open saved keyboard; hold to choose phone or PC keyboard");
@@ -229,6 +239,7 @@ public final class SdlTextInputSmokeTest {
             }
             assertNotNull("New Game did not open SDL's character-name input", loadedTextEdit);
             final View textEdit = loadedTextEdit;
+            restoreShortcutBarAfterNewGame(instrumentation, activity);
             saveUiScreenshot(context, instrumentation, "te4-new-game-name.png");
 
             final InputConnection[] connection = new InputConnection[1];
@@ -427,7 +438,7 @@ public final class SdlTextInputSmokeTest {
         assertNotNull(shortcutBar);
         LinearLayout keys = (LinearLayout) shortcutBar.getChildAt(0);
         String[] expectedLabels = {
-            "⌨", "+", "ESC", "TAB", "g", "i", "p", "r", "PGUP", "PGDN"
+            "+", "ESC", "TAB", "g", "i", "p", "r", "PGUP", "PGDN"
         };
         assertTrue(keys.getChildCount() >= expectedLabels.length);
         for (int i = 0; i < expectedLabels.length; i++) {
@@ -468,6 +479,11 @@ public final class SdlTextInputSmokeTest {
         assertEquals("BAR", ((TextView) toolbarButtons.getChildAt(0)).getText().toString());
         assertEquals("PAD", ((TextView) toolbarButtons.getChildAt(1)).getText().toString());
         assertEquals("MOUSE", ((TextView) toolbarButtons.getChildAt(2)).getText().toString());
+        assertEquals("⌨", ((TextView) toolbarButtons.getChildAt(3)).getText().toString());
+        assertNotNull(findByDescription(toolbarButtons,
+                "Open saved keyboard; hold to choose phone or PC keyboard"));
+        assertTrue(findByDescription(shortcutBar,
+                "Open saved keyboard; hold to choose phone or PC keyboard") == null);
 
         final LinearLayout mouseButtons = (LinearLayout) findByDescription(root,
                 "Separate left and right mouse buttons");
@@ -509,12 +525,46 @@ public final class SdlTextInputSmokeTest {
             public void run() {
                 controlModifier.performClick();
                 shiftModifier.performClick();
+                toolbarButtons.getChildAt(0).performClick();
+            }
+        });
+        assertEquals(View.GONE, shortcutBar.getVisibility());
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
                 toolbarToggle.performClick();
             }
         });
         assertFalse(controlModifier.isActivated());
         assertFalse(shiftModifier.isActivated());
         assertEquals(View.GONE, toolbarButtons.getVisibility());
+    }
+
+    private static void restoreShortcutBarAfterNewGame(
+            final android.app.Instrumentation instrumentation, final Activity activity) {
+        final View toolbarToggle = findByDescription(activity.findViewById(android.R.id.content),
+                "Expand or collapse the touch-control toolbar");
+        final LinearLayout toolbarButtons = (LinearLayout) findByDescription(
+                activity.findViewById(android.R.id.content), "Touch-control toolbar buttons");
+        final HorizontalScrollView shortcutBar = (HorizontalScrollView) findByDescription(
+                activity.findViewById(android.R.id.content),
+                "Shortcut bar; swipe horizontally to scroll; hold a built-in key to move the bar");
+        assertNotNull(toolbarToggle);
+        assertNotNull(toolbarButtons);
+        assertNotNull(shortcutBar);
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                toolbarToggle.performClick();
+                toolbarButtons.getChildAt(0).performClick();
+            }
+        });
+        assertEquals(View.VISIBLE, shortcutBar.getVisibility());
+        LinearLayout keys = (LinearLayout) shortcutBar.getChildAt(0);
+        assertTrue(keys.getChildCount() >= 9);
+        assertEquals("+", ((TextView) keys.getChildAt(0)).getText().toString());
+        assertEquals("ESC", ((TextView) keys.getChildAt(1)).getText().toString());
+        assertEquals("PGDN", ((TextView) keys.getChildAt(8)).getText().toString());
     }
 
     private static View findByDescription(View view, String description) {

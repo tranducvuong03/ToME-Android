@@ -66,6 +66,9 @@ final class TouchControls {
             Integer visibility = visibilityBeforeHide.remove(control);
             if (visibility != null) control.setVisibility(visibility);
         }
+        if (shortcutBar.getVisibility() == View.VISIBLE && shortcutBarController != null) {
+            shortcutBarController.refresh();
+        }
     }
 
     void clearTouchModifiers() {
@@ -152,8 +155,9 @@ final class TouchControls {
         barToggle.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                shortcutBar.setVisibility(shortcutBar.getVisibility() == View.VISIBLE
-                        ? View.GONE : View.VISIBLE);
+                boolean visible = shortcutBar.getVisibility() != View.VISIBLE;
+                shortcutBar.setVisibility(visible ? View.VISIBLE : View.GONE);
+                if (visible) shortcutBarController.refresh();
             }
         });
         barToggle.setContentDescription("Show or hide the shortcut bar");
@@ -194,6 +198,8 @@ final class TouchControls {
         controlToolbarButtons.addView(barToggle, new LinearLayout.LayoutParams(dp(56), height));
         controlToolbarButtons.addView(padToggle, new LinearLayout.LayoutParams(dp(56), height));
         controlToolbarButtons.addView(mouseToggle, new LinearLayout.LayoutParams(dp(76), height));
+        controlToolbarButtons.addView(shortcutBarController.createKeyboardControl(),
+                new LinearLayout.LayoutParams(dp(64), height));
         controlToolbarButtons.setVisibility(activity.getSharedPreferences(
                 "te4_controls", Context.MODE_PRIVATE)
                 .getBoolean("control_toolbar_expanded", false) ? View.VISIBLE : View.GONE);
