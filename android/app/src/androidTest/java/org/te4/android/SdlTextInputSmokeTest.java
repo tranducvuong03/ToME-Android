@@ -93,12 +93,13 @@ public final class SdlTextInputSmokeTest {
             Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
             textEditField.setAccessible(true);
             long textInputDeadline = SystemClock.uptimeMillis() + 60_000;
-            View textEdit = (View) textEditField.get(null);
-            while (textEdit == null && SystemClock.uptimeMillis() < textInputDeadline) {
+            View loadedTextEdit = (View) textEditField.get(null);
+            while (loadedTextEdit == null && SystemClock.uptimeMillis() < textInputDeadline) {
                 SystemClock.sleep(250);
-                textEdit = (View) textEditField.get(null);
+                loadedTextEdit = (View) textEditField.get(null);
             }
-            assertNotNull("New Game did not open SDL's character-name input", textEdit);
+            assertNotNull("New Game did not open SDL's character-name input", loadedTextEdit);
+            final View textEdit = loadedTextEdit;
             saveUiScreenshot(context, instrumentation, "te4-new-game-name.png");
 
             instrumentation.runOnMainSync(new Runnable() {
