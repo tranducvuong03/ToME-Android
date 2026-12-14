@@ -123,7 +123,8 @@ final class VirtualKeyboardView extends LinearLayout {
                     @Override
                     public void onClick(View view) {
                         activity.sendTouchKeyWithModifiers(
-                                key.keycode, controlActive, shiftActive, altActive, metaActive);
+                                key.keycode, controlActive, shiftActive, altActive, metaActive,
+                                getTextCodePoint(key.keycode));
                         clearModifiers();
                     }
                 });
@@ -195,6 +196,19 @@ final class VirtualKeyboardView extends LinearLayout {
 
     private int functionKey(int scanCode) {
         return SDL_SCANCODE_MASK | scanCode;
+    }
+
+    private int getTextCodePoint(int keycode) {
+        if (controlActive || altActive || metaActive || keycode < ' ' || keycode > '~') {
+            return 0;
+        }
+        if (!shiftActive) return keycode;
+        if (keycode >= 'a' && keycode <= 'z') return Character.toUpperCase(keycode);
+
+        String unshifted = "`1234567890-=[]\\;',./";
+        String shifted = "~!@#$%^&*()_+{}|:\"<>?";
+        int index = unshifted.indexOf(keycode);
+        return index < 0 ? keycode : shifted.charAt(index);
     }
 
     private int dp(float value) {

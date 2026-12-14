@@ -40,6 +40,32 @@ static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
 	pushKeyEventWithModifiers(type, keycode, KMOD_NONE);
 }
 
+static void pushTextInputEvent(Uint32 codepoint)
+{
+	SDL_Event event;
+	SDL_Window *window;
+	char *text;
+	int length;
+
+	if (!SDL_IsTextInputActive() || codepoint < 0x20 || codepoint > 0x7e)
+		return;
+
+	SDL_zero(event);
+	event.type = SDL_TEXTINPUT;
+	event.text.type = SDL_TEXTINPUT;
+	window = SDL_GetKeyboardFocus();
+	if (window)
+		event.text.windowID = SDL_GetWindowID(window);
+	text = event.text.text;
+	text[0] = (char)codepoint;
+	text[1] = '\0';
+	length = SDL_PushEvent(&event);
+	if (length < 0)
+	{
+		fprintf(stderr, "Could not queue Android virtual text input: %s\n", SDL_GetError());
+	}
+}
+
 static void pushMouseButtonEvent(Uint32 type, Uint8 button)
 {
 	extern int mousex;
@@ -88,7 +114,8 @@ Java_org_te4_android_TE4Activity_nativeSendKey(JNIEnv *env, jclass type, jint ke
 JNIEXPORT void JNICALL
 Java_org_te4_android_TE4Activity_nativeSendKeyWithModifiers(
 	JNIEnv *env, jclass type, jint keycode,
-	jboolean control, jboolean shift, jboolean alt, jboolean meta)
+	jboolean control, jboolean shift, jboolean alt, jboolean meta,
+	jint textCodePoint)
 {
 	(void)env;
 	(void)type;
@@ -102,6 +129,7 @@ Java_org_te4_android_TE4Activity_nativeSendKeyWithModifiers(
 
 	pushKeyEventWithModifiers(SDL_KEYDOWN, (SDL_Keycode)keycode, modifiers);
 	pushKeyEventWithModifiers(SDL_KEYUP, (SDL_Keycode)keycode, modifiers);
+	pushTextInputEvent((Uint32)textCodePoint);
 }
 
 JNIEXPORT void JNICALL

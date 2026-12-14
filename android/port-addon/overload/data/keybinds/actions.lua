@@ -18,7 +18,7 @@
 -- darkgod@te4.org
 
 defineAction{
-	default = { "uni:<", "uni:>" },
+	default = { "uni:<", "sym:_RETURN:false:false:false:false", "uni:>" },
 	type = "CHANGE_LEVEL",
 	group = "actions",
 	name = _t"Go to next/previous level",
