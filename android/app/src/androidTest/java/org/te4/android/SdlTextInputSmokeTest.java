@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -42,6 +43,7 @@ import static org.junit.Assert.assertTrue;
 @RunWith(AndroidJUnit4.class)
 public final class SdlTextInputSmokeTest {
     private static final int SDLK_DOWN = 1073741905;
+    private static final int SDLK_HOME = 1073741898;
     private static final int SDLK_RIGHT = 1073741903;
     private static final int SDLK_RETURN = 13;
 
@@ -125,6 +127,11 @@ public final class SdlTextInputSmokeTest {
                 @Override
                 public void run() {
                     activity.setTouchTextInput(false);
+                    InputMethodManager inputMethodManager =
+                            (InputMethodManager) activity.getSystemService(
+                                    Context.INPUT_METHOD_SERVICE);
+                    assertNotNull(inputMethodManager);
+                    inputMethodManager.hideSoftInputFromWindow(textEdit.getWindowToken(), 0);
                 }
             });
             sendTouchKey(activity, SDLK_RETURN);
@@ -156,11 +163,11 @@ public final class SdlTextInputSmokeTest {
         String logBefore = readPublicLog(context);
         sendTouchKey(activity, 27);
         saveUiScreenshot(context, instrumentation, "te4-game-menu.png");
-        for (int i = 0; i < 6; i++) sendTouchKey(activity, SDLK_DOWN);
+        for (int i = 0; i < 7; i++) sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RETURN);
         SystemClock.sleep(1000);
         saveUiScreenshot(context, instrumentation, "te4-keybindings-table.png");
-        sendTouchKey(activity, SDLK_DOWN);
+        sendTouchKey(activity, SDLK_HOME);
         sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RIGHT);
         sendTouchKey(activity, SDLK_RETURN);
@@ -205,6 +212,11 @@ public final class SdlTextInputSmokeTest {
             @Override
             public void run() {
                 activity.setTouchTextInput(false);
+                InputMethodManager inputMethodManager =
+                        (InputMethodManager) activity.getSystemService(
+                                Context.INPUT_METHOD_SERVICE);
+                assertNotNull(inputMethodManager);
+                inputMethodManager.hideSoftInputFromWindow(textEdit.getWindowToken(), 0);
             }
         });
 
