@@ -18,6 +18,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewConfiguration;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -120,6 +121,14 @@ public final class TE4Activity extends SDLActivity {
     protected void onPause() {
         if (touchControls != null) touchControls.clearTouchModifiers();
         super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && touchControls != null) {
+            touchControls.bringShortcutBarToFront();
+        }
     }
 
     @Override
@@ -286,6 +295,25 @@ public final class TE4Activity extends SDLActivity {
             @Override
             public void run() {
                 SDLActivity.showTextInput(0, 0, 1, 1);
+            }
+        });
+    }
+
+    void hideGameTextInput() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                setTouchTextInput(false);
+                InputMethodManager inputMethodManager =
+                        (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (inputMethodManager == null) {
+                    Log.e("TE4", "Could not access the input method manager");
+                    return;
+                }
+                View decorView = getWindow().getDecorView();
+                if (decorView.getWindowToken() != null) {
+                    inputMethodManager.hideSoftInputFromWindow(decorView.getWindowToken(), 0);
+                }
             }
         });
     }

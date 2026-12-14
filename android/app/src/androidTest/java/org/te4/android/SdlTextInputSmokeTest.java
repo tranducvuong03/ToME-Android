@@ -112,7 +112,8 @@ public final class SdlTextInputSmokeTest {
             hideImeOnly(instrumentation, activity, textEdit);
 
             final View keyboardToggle = findByDescription(
-                    activity.findViewById(android.R.id.content), "Toggle built-in PC keyboard");
+                    activity.findViewById(android.R.id.content),
+                    "Open saved keyboard; hold to choose phone or PC keyboard");
             assertNotNull("Built-in keyboard shortcut is missing", keyboardToggle);
             instrumentation.runOnMainSync(new Runnable() {
                 @Override
@@ -426,8 +427,7 @@ public final class SdlTextInputSmokeTest {
         assertNotNull(shortcutBar);
         LinearLayout keys = (LinearLayout) shortcutBar.getChildAt(0);
         String[] expectedLabels = {
-            "⌨", "+", "ESC", "TAB", "g", "i", "p", "r",
-            "PGUP", "PGDN", "CTRL", "SHIFT"
+            "⌨", "+", "ESC", "TAB", "g", "i", "p", "r", "PGUP", "PGDN"
         };
         assertTrue(keys.getChildCount() >= expectedLabels.length);
         for (int i = 0; i < expectedLabels.length; i++) {
@@ -443,6 +443,8 @@ public final class SdlTextInputSmokeTest {
         assertTrue(shortcutBar.getWidth() > 0);
         assertTrue(keys.getChildAt(expectedLabels.length - 1).getRight()
                 <= shortcutBar.getWidth() + shortcutBar.getScrollX());
+        assertTrue(keys.getChildAt(expectedLabels.length).getLeft()
+                >= shortcutBar.getWidth() + shortcutBar.getScrollX());
         for (int i = 2; i < expectedLabels.length; i++) {
             String label = ((TextView) keys.getChildAt(i)).getText().toString();
             assertFalse("<".equals(label) || ">".equals(label)

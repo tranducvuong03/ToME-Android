@@ -3,6 +3,7 @@ package org.te4.android;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -27,15 +28,20 @@ import org.json.JSONArray;
 import org.json.JSONException;
 
 final class TouchShortcutBarController {
-    private static final int MAX_VISIBLE_SHORTCUT_KEYS = 10;
+    private static final int MAX_VISIBLE_SHORTCUT_KEYS = 8;
     private static final int SHORTCUT_UTILITY_COUNT = 2;
+    private static final String PREFERENCES = "te4_controls";
+    private static final String KEYBOARD_TYPE_PREFERENCE = "keyboard_type";
+    private static final String KEYBOARD_TYPE_PHONE = "phone";
+    private static final String KEYBOARD_TYPE_PC = "pc";
     private static final int SDLK_SCANCODE_MASK = 1 << 30;
     private static final int SDLK_PAGEUP = SDLK_SCANCODE_MASK | 75;
     private static final int SDLK_PAGEDOWN = SDLK_SCANCODE_MASK | 78;
 
     private final TE4Activity activity;
     private final TouchControls controls;
-    private final Runnable toggleVirtualKeyboard;
+    private final Runnable openPhoneKeyboard;
+    private final Runnable openPcKeyboard;
     private final ArrayList<Shortcut> customShortcuts = new ArrayList<>();
     private final ShortcutActionLookup shortcutActionLookup;
     private HorizontalScrollView shortcutBar;
@@ -47,10 +53,11 @@ final class TouchShortcutBarController {
     private int lastShortcutLayoutWidth = -1;
 
     TouchShortcutBarController(TE4Activity activity, TouchControls controls,
-            Runnable toggleVirtualKeyboard) {
+            Runnable openPhoneKeyboard, Runnable openPcKeyboard) {
         this.activity = activity;
         this.controls = controls;
-        this.toggleVirtualKeyboard = toggleVirtualKeyboard;
+        this.openPhoneKeyboard = openPhoneKeyboard;
+        this.openPcKeyboard = openPcKeyboard;
         this.shortcutActionLookup = new ShortcutActionLookup(activity);
     }
 
@@ -89,9 +96,20 @@ final class TouchShortcutBarController {
                     lastShortcutLayoutWidth = right - left;
                     render();
                 }
+                bringShortcutBarToFront();
             }
         });
         return shortcutBar;
+    }
+
+    void bringShortcutBarToFront() {
+        if (shortcutBar == null) return;
+        ViewGroup contentRoot = activity.findViewById(android.R.id.content);
+        if (shortcutBar.getParent() == null && contentRoot != null) {
+            ViewGroup.LayoutParams params = shortcutBar.getLayoutParams();
+            if (params != null) contentRoot.addView(shortcutBar, params);
+        }
+        if (shortcutBar.getParent() == contentRoot) shortcutBar.bringToFront();
     }
 
     void clearTouchModifiers() {
@@ -107,7 +125,8 @@ final class TouchShortcutBarController {
         TextView control = controls.makeControl(label);
         if (keyboard) {
             control.setTextSize(20);
-            control.setContentDescription("Toggle built-in PC keyboard");
+            control.setContentDescription(
+                    "Open saved keyboard; hold to choose phone or PC keyboard");
         }
         LinearLayout.LayoutParams params =
                 new LinearLayout.LayoutParams(getShortcutButtonWidth(), controls.dp(38));
@@ -117,7 +136,7 @@ final class TouchShortcutBarController {
             @Override
             public void onClick(View view) {
                 if (keyboard) {
-                    toggleVirtualKeyboard.run();
+                    openSelectedKeyboard();
                 } else {
                     activity.sendTouchKey(keycode);
                 }
@@ -132,6 +151,13 @@ final class TouchShortcutBarController {
                 @Override
                 public void run() {
                     showShortcutInfo(shortcut, false);
+                }
+            };
+        } else if (keyboard) {
+            showAction = new Runnable() {
+                @Override
+                public void run() {
+                    showKeyboardPicker();
                 }
             };
         }
@@ -210,6 +236,43 @@ final class TouchShortcutBarController {
         }
 
         updateShortcutBarWidth();
+        bringShortcutBarToFront();
+    }
+
+    private void openSelectedKeyboard() {
+        String type = activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                .getString(KEYBOARD_TYPE_PREFERENCE, KEYBOARD_TYPE_PC);
+        if (KEYBOARD_TYPE_PHONE.equals(type)) openPhoneKeyboard.run();
+        else openPcKeyboard.run();
+    }
+
+    private void showKeyboardPicker() {
+        final SharedPreferences preferences =
+                activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
+        final String currentType = preferences.getString(
+                KEYBOARD_TYPE_PREFERENCE, KEYBOARD_TYPE_PC);
+        final int selected = KEYBOARD_TYPE_PHONE.equals(currentType) ? 0 : 1;
+        new AlertDialog.Builder(activity)
+                .setTitle("Choose keyboard")
+                .setSingleChoiceItems(
+                        new String[] { "Phone keyboard", "PC keyboard" }, selected,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                String type = which == 0
+                                        ? KEYBOARD_TYPE_PHONE : KEYBOARD_TYPE_PC;
+                                if (!preferences.edit()
+                                        .putString(KEYBOARD_TYPE_PREFERENCE, type).commit()) {
+                                    Log.e("TE4", "Could not save keyboard choice");
+                                    Toast.makeText(activity, "Could not save keyboard choice",
+                                            Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                dialog.dismiss();
+                            }
+                        })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void addAddShortcutControl() {

@@ -72,6 +72,10 @@ final class TouchControls {
         if (shortcutBarController != null) shortcutBarController.clearTouchModifiers();
     }
 
+    void bringShortcutBarToFront() {
+        if (shortcutBarController != null) shortcutBarController.bringShortcutBarToFront();
+    }
+
     void setUtilityButtonsVisible(boolean visible) {
         int visibility = visible ? View.VISIBLE : View.GONE;
         setTouchControlVisibility(addonsButton, visibility);
@@ -90,12 +94,22 @@ final class TouchControls {
 
     void create() {
         int height = dp(44);
-        shortcutBarController = new TouchShortcutBarController(activity, this, new Runnable() {
-            @Override
-            public void run() {
-                setVirtualKeyboardVisible(!virtualKeyboardVisible);
-            }
-        });
+        shortcutBarController = new TouchShortcutBarController(activity, this,
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        setVirtualKeyboardVisible(false);
+                        activity.setTouchTextInput(true);
+                        activity.showGameTextInput();
+                    }
+                },
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        activity.hideGameTextInput();
+                        setVirtualKeyboardVisible(true);
+                    }
+                });
         shortcutBar = shortcutBarController.create();
 
         directionPad = new DirectionPadView(activity);
