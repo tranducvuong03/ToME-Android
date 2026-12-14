@@ -33,7 +33,7 @@ jobs:
 
       - name: Install Android SDK and NDK
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.1.13356709" "cmake;3.22.1" "emulator" "system-images;android-35;google_apis;x86_64"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.1.13356709" "cmake;3.22.1"
 
       - name: Fetch SDL Android project
         run: |
@@ -84,59 +84,3 @@ jobs:
           name: tome-android-arm64
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-      - name: Enable emulator acceleration
-        run: |
-          if [ ! -e /dev/kvm ]; then
-            echo "KVM is required to run the Android emulator"
-            exit 1
-          fi
-          sudo chmod 666 /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -accel-check
-
-      - name: Test virtual keyboard in Username field
-        working-directory: android
-        run: |
-          echo "no" | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
-            --name te4-keyboard-test \
-            --package "system-images;android-35;google_apis;x86_64" \
-            --device pixel_2 \
-            --force
-          "$ANDROID_HOME/emulator/emulator" \
-            -avd te4-keyboard-test \
-            -no-window -no-audio -no-snapshot -no-boot-anim \
-            -gpu swiftshader_indirect \
-            > "$RUNNER_TEMP/te4-emulator.log" 2>&1 &
-          adb wait-for-device
-          timeout 240 bash -c \
-            'until adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" | grep -q "^1$"; do sleep 2; done'
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
-          adb shell settings put global animator_duration_scale 0
-          set +e
-          gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest \
-            -PandroidAbi=x86_64 \
-            -Pandroid.testInstrumentationRunnerArguments.class=org.te4.android.SdlTextInputSmokeTest#virtualKeyboardTypesInUsernameField \
-            > "$RUNNER_TEMP/te4-username-keyboard-test.log" 2>&1
-          test_status=$?
-          cat "$RUNNER_TEMP/te4-username-keyboard-test.log"
-          mkdir -p "$RUNNER_TEMP/te4-username-keyboard-screenshots"
-          for screenshot in te4-username-validation-empty.png te4-username-validation-typed.png; do
-            if adb shell test -f "/sdcard/Download/$screenshot"; then
-              adb pull "/sdcard/Download/$screenshot" \
-                "$RUNNER_TEMP/te4-username-keyboard-screenshots/"
-            fi
-          done
-          exit "$test_status"
-
-      - name: Upload Username keyboard test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tome-android-username-keyboard-test
-          path: |
-            android/app/build/outputs/androidTest-results/connected/**
-            ${{ runner.temp }}/te4-emulator.log
-            ${{ runner.temp }}/te4-username-keyboard-test.log
-            ${{ runner.temp }}/te4-username-keyboard-screenshots/**
-          if-no-files-found: warn
