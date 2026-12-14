@@ -89,10 +89,22 @@ public final class SdlTextInputSmokeTest {
             saveUiScreenshot(context, instrumentation, "te4-startup-after-welcome.png");
             verifyTouchControls(instrumentation, activity);
 
+            assertTrue("The game main menu did not finish loading",
+                    waitForPublicLog(context,
+                            "done loading module\tTales of Maj'Eyal Main Menu", 120_000));
             sendTouchKey(activity, SDLK_RETURN);
+            SystemClock.sleep(1500);
+
             Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
             textEditField.setAccessible(true);
-            long textInputDeadline = SystemClock.uptimeMillis() + 60_000;
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    activity.setTouchTextInput(true);
+                    SDLActivity.showTextInput(0, 0, 1, 1);
+                }
+            });
+            long textInputDeadline = SystemClock.uptimeMillis() + 10_000;
             View loadedTextEdit = (View) textEditField.get(null);
             while (loadedTextEdit == null && SystemClock.uptimeMillis() < textInputDeadline) {
                 SystemClock.sleep(250);
@@ -101,14 +113,6 @@ public final class SdlTextInputSmokeTest {
             assertNotNull("New Game did not open SDL's character-name input", loadedTextEdit);
             final View textEdit = loadedTextEdit;
             saveUiScreenshot(context, instrumentation, "te4-new-game-name.png");
-
-            instrumentation.runOnMainSync(new Runnable() {
-                @Override
-                public void run() {
-                    activity.setTouchTextInput(true);
-                    SDLActivity.showTextInput(0, 0, 1, 1);
-                }
-            });
 
             final InputConnection[] connection = new InputConnection[1];
             instrumentation.runOnMainSync(new Runnable() {
@@ -416,6 +420,16 @@ public final class SdlTextInputSmokeTest {
             SystemClock.sleep(250);
         }
         return readPublicLog(context);
+    }
+
+    private static boolean waitForPublicLog(Context context, String text, long timeoutMs)
+            throws Exception {
+        long deadline = SystemClock.uptimeMillis() + timeoutMs;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (readPublicLog(context).contains(text)) return true;
+            SystemClock.sleep(250);
+        }
+        return false;
     }
 
     private static String readUtf8(File file) throws Exception {
