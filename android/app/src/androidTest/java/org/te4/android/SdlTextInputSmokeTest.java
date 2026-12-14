@@ -49,6 +49,7 @@ public final class SdlTextInputSmokeTest {
     private static final int SDLK_HOME = 1073741898;
     private static final int SDLK_RIGHT = 1073741903;
     private static final int SDLK_RETURN = 13;
+    private static final int SDLK_X = 120;
 
     @Test
     public void imeShiftedPunctuationReachesSdlWithShiftModifier() throws Exception {
@@ -201,6 +202,15 @@ public final class SdlTextInputSmokeTest {
         assertNotNull(keyBindingCaptureDialog);
         saveScreenshot(context, keyBindingCaptureDialog, "te4-keybindings-capture-dialog.png");
         keyBindingCaptureDialog.recycle();
+
+        sendTouchKey(activity, SDLK_X);
+        SystemClock.sleep(500);
+        String logAfterProbe = readPublicLog(context);
+        String probeLog = logAfterProbe.substring(Math.min(logBefore.length(),
+                logAfterProbe.length()));
+        assertTrue("Key Bindings did not capture a physical key",
+                probeLog.contains("Binding") && probeLog.contains("to sym:"));
+        sendTouchKey(activity, SDLK_RETURN);
 
         instrumentation.runOnMainSync(new Runnable() {
             @Override
