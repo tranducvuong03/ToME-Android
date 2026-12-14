@@ -34,8 +34,8 @@ Upstream: https://te4.org/download
 | Hold the pad's center for half a second, then drag | Reposition the pad. Release to save its position for future launches. |
 | `PAD` | Show or hide the eight-way pad; the visibility choice is saved. |
 | `TOOLS` | Expand or collapse the `BAR`, `PAD`, `MOUSE`, and keyboard controls. The menu is collapsed by default. |
-| Tap `⌨` in `TOOLS` | Open the saved keyboard: the Android phone keyboard or the built-in PC keyboard. |
-| Hold `⌨` in `TOOLS` | Choose the phone or PC keyboard. The choice is saved until changed. |
+| Tap `⌨`| Open the saved keyboard: the Android phone keyboard or the built-in PC keyboard. |
+| Hold `⌨`| Choose the phone or PC keyboard. The choice is saved until changed. |
 | `ESC`, `TAB`, `g`, `i`, `p`, `r`, `PGUP`, `PGDN` | Send the corresponding game key. |
 | `CTRL`, `SHIFT` | Toggle the modifier for on-screen key presses; tap again to turn it off. |
 | `LEFT`, `RIGHT` | Send separate left- and right-mouse clicks at the current game cursor position. |
