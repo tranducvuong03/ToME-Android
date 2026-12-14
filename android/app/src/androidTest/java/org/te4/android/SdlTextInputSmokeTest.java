@@ -90,11 +90,17 @@ public final class SdlTextInputSmokeTest {
             verifyTouchControls(instrumentation, activity);
 
             sendTouchKey(activity, SDLK_RETURN);
-            SystemClock.sleep(1500);
-            saveUiScreenshot(context, instrumentation, "te4-new-game-name.png");
-
             Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
             textEditField.setAccessible(true);
+            long textInputDeadline = SystemClock.uptimeMillis() + 60_000;
+            View textEdit = (View) textEditField.get(null);
+            while (textEdit == null && SystemClock.uptimeMillis() < textInputDeadline) {
+                SystemClock.sleep(250);
+                textEdit = (View) textEditField.get(null);
+            }
+            assertNotNull("New Game did not open SDL's character-name input", textEdit);
+            saveUiScreenshot(context, instrumentation, "te4-new-game-name.png");
+
             instrumentation.runOnMainSync(new Runnable() {
                 @Override
                 public void run() {
@@ -102,8 +108,6 @@ public final class SdlTextInputSmokeTest {
                     SDLActivity.showTextInput(0, 0, 1, 1);
                 }
             });
-            final View textEdit = (View) textEditField.get(null);
-            assertNotNull("New Game did not open SDL's character-name input", textEdit);
 
             final InputConnection[] connection = new InputConnection[1];
             instrumentation.runOnMainSync(new Runnable() {
