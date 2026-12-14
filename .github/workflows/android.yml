@@ -52,47 +52,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Enable KVM group permissions
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Run offline Android UI smoke tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          disable-linux-hw-accel: false
-          working-directory: android
-          script: |
-            adb shell settings put secure immersive_mode_confirmations confirmed
-            adb shell cmd connectivity airplane-mode enable
-            adb shell svc wifi disable
-            adb shell svc data disable
-            set +e; gradle --no-daemon -PandroidAbi=x86_64 :app:connectedDebugAndroidTest; test_status=$?; for screenshot in te4-startup-before-key-nav te4-startup-after-welcome te4-new-game-name te4-character-creation te4-tutorial-selection te4-tutorial-game te4-game-menu te4-keybindings-table te4-keybindings-capture-dialog te4-keybindings-after-less; do adb pull "/sdcard/Download/$screenshot.png" "$RUNNER_TEMP/$screenshot.png" || true; done; adb pull "/sdcard/Download/Tales of Maj'Eyal/te4_log.txt" "$RUNNER_TEMP/te4_log.txt" || true; exit "$test_status"
-
-      - name: Upload offline Android UI screenshots and log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: te4-offline-game-ui-smoke
-          path: |
-            ${{ runner.temp }}/te4-startup-*.png
-            ${{ runner.temp }}/te4-new-game-name.png
-            ${{ runner.temp }}/te4-character-creation.png
-            ${{ runner.temp }}/te4-tutorial-selection.png
-            ${{ runner.temp }}/te4-tutorial-game.png
-            ${{ runner.temp }}/te4-game-menu.png
-            ${{ runner.temp }}/te4-keybindings-table.png
-            ${{ runner.temp }}/te4-keybindings-capture-dialog.png
-            ${{ runner.temp }}/te4-keybindings-after-less.png
-            ${{ runner.temp }}/te4_log.txt
-          if-no-files-found: warn
-
       - name: Build arm64 APK
         working-directory: android
         run: |

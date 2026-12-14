@@ -136,6 +136,20 @@ function KeyBind:makeKeyString(sym, ctrl, shift, alt, meta, unicode, key)
 end
 
 function KeyBind:receiveKey(sym, ctrl, shift, alt, meta, unicode, isup, key, ismouse)
+	local current_game = rawget(_G, "game")
+	if current_game and self == current_game.key and sym == KeyBind._RETURN
+		and not ctrl and not shift and not alt and not meta and not isup and not ismouse then
+		local player = current_game.player
+		local level = current_game.level
+		if player and player.x and player.y and level and level.map then
+			local terrain = level.map(player.x, player.y, Map.TERRAIN)
+			if terrain and terrain.change_level and self.virtuals.CHANGE_LEVEL then
+				self:triggerVirtual("CHANGE_LEVEL")
+				return true
+			end
+		end
+	end
+
 	local mapped = getMobileTextKey(unicode)
 	if mapped then
 		return originalReceiveKey(self, mapped[1], ctrl, mapped[3], alt, meta,

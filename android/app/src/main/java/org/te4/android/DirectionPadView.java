@@ -73,7 +73,8 @@ final class DirectionPadView extends View {
         super(context);
         activity = context;
         setClickable(true);
-        setContentDescription("Eight-direction pad; tap the center for Enter, hold the center to move the pad");
+        setContentDescription(
+                "Eight-direction pad; tap center to confirm menus or change level on stairs; hold to move");
     }
 
     void restorePosition() {

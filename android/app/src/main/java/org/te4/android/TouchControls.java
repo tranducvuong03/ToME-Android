@@ -42,7 +42,6 @@ import java.util.zip.ZipFile;
 
 import org.json.JSONArray;
 import org.json.JSONException;
-import org.libsdl.app.SDLActivity;
 
 final class TouchControls {
     private static final int MAX_VISIBLE_SHORTCUT_KEYS = 10;
@@ -64,6 +63,7 @@ final class TouchControls {
     private View controlToolbarToggle;
     private View addonsButton;
     private View saveButton;
+    private VirtualKeyboardView virtualKeyboard;
     private final ArrayList<Shortcut> customShortcuts = new ArrayList<>();
     private Map<String, ShortcutActionBinding> shortcutActionBindings;
     private TextView controlModifier;
@@ -71,6 +71,10 @@ final class TouchControls {
     private boolean controlModifierActive;
     private boolean shiftModifierActive;
     private boolean controlsHidden;
+    private boolean virtualKeyboardVisible;
+    private int shortcutBarVisibilityBeforeKeyboard;
+    private int directionPadVisibilityBeforeKeyboard;
+    private int mouseButtonsVisibilityBeforeKeyboard;
     private int lastShortcutLayoutWidth = -1;
     private final Map<View, Integer> visibilityBeforeHide = new HashMap<>();
 
@@ -80,7 +84,8 @@ final class TouchControls {
 
     void toggleHidden() {
         View[] controls = {
-            shortcutBar, directionPad, mouseButtons, controlToolbar, saveButton, addonsButton
+            shortcutBar, directionPad, mouseButtons, controlToolbar, saveButton, addonsButton,
+            virtualKeyboard
         };
         if (!controlsHidden) {
             for (View control : controls) {
@@ -308,6 +313,21 @@ final class TouchControls {
         activity.addContentView(addonsButton, addonsButtonLayout);
         setUtilityButtonsVisible(false);
 
+        virtualKeyboard = new VirtualKeyboardView(activity, new Runnable() {
+            @Override
+            public void run() {
+                setVirtualKeyboardVisible(false);
+            }
+        });
+        virtualKeyboard.setVisibility(View.GONE);
+        FrameLayout.LayoutParams virtualKeyboardLayout = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM);
+        virtualKeyboardLayout.leftMargin = dp(4);
+        virtualKeyboardLayout.rightMargin = dp(4);
+        virtualKeyboardLayout.bottomMargin = dp(50);
+        activity.addContentView(virtualKeyboard, virtualKeyboardLayout);
+
     }
 
     private void addMouseButton(String label, final boolean leftClick) {
@@ -332,7 +352,7 @@ final class TouchControls {
         TextView control = makeControl(label);
         if (keyboard) {
             control.setTextSize(20);
-            control.setContentDescription("Toggle on-screen keyboard");
+            control.setContentDescription("Toggle built-in PC keyboard");
         }
         LinearLayout.LayoutParams params =
                 new LinearLayout.LayoutParams(getShortcutButtonWidth(), dp(38));
@@ -342,9 +362,7 @@ final class TouchControls {
             @Override
             public void onClick(View view) {
                 if (keyboard) {
-                    boolean showKeyboard = !SDLActivity.isScreenKeyboardShown();
-                    activity.setTouchTextInput(showKeyboard);
-                    if (showKeyboard) SDLActivity.showTextInput(0, 0, 1, 1);
+                    setVirtualKeyboardVisible(!virtualKeyboardVisible);
                 } else {
                     activity.sendTouchKey(keycode);
                 }
@@ -363,6 +381,27 @@ final class TouchControls {
             };
         }
         attachDragHandle(control, shortcutBar, "shortcut_bar", false, true, showAction);
+    }
+
+    private void setVirtualKeyboardVisible(boolean visible) {
+        if (virtualKeyboardVisible == visible) return;
+        virtualKeyboardVisible = visible;
+        if (visible) {
+            shortcutBarVisibilityBeforeKeyboard = shortcutBar.getVisibility();
+            directionPadVisibilityBeforeKeyboard = directionPad.getVisibility();
+            mouseButtonsVisibilityBeforeKeyboard = mouseButtons.getVisibility();
+            shortcutBar.setVisibility(View.GONE);
+            directionPad.setVisibility(View.GONE);
+            mouseButtons.setVisibility(View.GONE);
+            virtualKeyboard.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        virtualKeyboard.setVisibility(View.GONE);
+        if (controlsHidden) return;
+        shortcutBar.setVisibility(shortcutBarVisibilityBeforeKeyboard);
+        directionPad.setVisibility(directionPadVisibilityBeforeKeyboard);
+        mouseButtons.setVisibility(mouseButtonsVisibilityBeforeKeyboard);
     }
 
     private void addModifierControl(LinearLayout row, String label, final boolean isControl) {

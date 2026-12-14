@@ -7,7 +7,10 @@
 
 static SDL_atomic_t touchModifierState = { 0 };
 
-static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
+static void pushKeyEventWithModifiers(
+	Uint32 type,
+	SDL_Keycode keycode,
+	SDL_Keymod additional_modifiers)
 {
 	SDL_Event event;
 	SDL_zero(event);
@@ -17,7 +20,7 @@ static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
 	event.key.keysym.sym = keycode;
 	event.key.keysym.scancode = SDL_GetScancodeFromKey(keycode);
 	event.key.keysym.mod = (SDL_Keymod)(
-		SDL_GetModState() | SDL_AtomicGet(&touchModifierState));
+		SDL_GetModState() | SDL_AtomicGet(&touchModifierState) | additional_modifiers);
 	if (keycode == SDLK_LESS || keycode == SDLK_GREATER)
 	{
 		event.key.keysym.scancode = keycode == SDLK_LESS
@@ -30,6 +33,11 @@ static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
 	{
 		fprintf(stderr, "Could not queue Android virtual key: %s\n", SDL_GetError());
 	}
+}
+
+static void pushKeyEvent(Uint32 type, SDL_Keycode keycode)
+{
+	pushKeyEventWithModifiers(type, keycode, KMOD_NONE);
 }
 
 static void pushMouseButtonEvent(Uint32 type, Uint8 button)
@@ -75,6 +83,25 @@ Java_org_te4_android_TE4Activity_nativeSendKey(JNIEnv *env, jclass type, jint ke
 
 	pushKeyEvent(SDL_KEYDOWN, (SDL_Keycode)keycode);
 	pushKeyEvent(SDL_KEYUP, (SDL_Keycode)keycode);
+}
+
+JNIEXPORT void JNICALL
+Java_org_te4_android_TE4Activity_nativeSendKeyWithModifiers(
+	JNIEnv *env, jclass type, jint keycode,
+	jboolean control, jboolean shift, jboolean alt, jboolean meta)
+{
+	(void)env;
+	(void)type;
+	if (!SDL_WasInit(SDL_INIT_EVENTS)) return;
+
+	SDL_Keymod modifiers = KMOD_NONE;
+	if (control) modifiers = (SDL_Keymod)(modifiers | KMOD_CTRL);
+	if (shift) modifiers = (SDL_Keymod)(modifiers | KMOD_SHIFT);
+	if (alt) modifiers = (SDL_Keymod)(modifiers | KMOD_ALT);
+	if (meta) modifiers = (SDL_Keymod)(modifiers | KMOD_GUI);
+
+	pushKeyEventWithModifiers(SDL_KEYDOWN, (SDL_Keycode)keycode, modifiers);
+	pushKeyEventWithModifiers(SDL_KEYUP, (SDL_Keycode)keycode, modifiers);
 }
 
 JNIEXPORT void JNICALL

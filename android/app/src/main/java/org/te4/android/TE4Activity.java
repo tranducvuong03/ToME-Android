@@ -245,6 +245,8 @@ public final class TE4Activity extends SDLActivity {
     }
 
     private static native void nativeSendKey(int keycode);
+    private static native void nativeSendKeyWithModifiers(
+            int keycode, boolean control, boolean shift, boolean alt, boolean meta);
     private static native void nativeSetTouchModifiers(boolean control, boolean shift);
     private static native void nativeSendRightClick();
     private static native void nativeSendLeftClick();
@@ -253,6 +255,11 @@ public final class TE4Activity extends SDLActivity {
 
     void sendTouchKey(int keycode) {
         nativeSendKey(keycode);
+    }
+
+    void sendTouchKeyWithModifiers(
+            int keycode, boolean control, boolean shift, boolean alt, boolean meta) {
+        nativeSendKeyWithModifiers(keycode, control, shift, alt, meta);
     }
 
     void setTouchModifiers(boolean control, boolean shift) {
