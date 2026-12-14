@@ -186,12 +186,12 @@ public final class SdlTextInputSmokeTest {
 
         Bitmap keyBindingsTable = instrumentation.getUiAutomation().takeScreenshot();
         assertNotNull(keyBindingsTable);
-        int screenWidth = keyBindingsTable.getWidth();
-        int screenHeight = keyBindingsTable.getHeight();
         saveScreenshot(context, keyBindingsTable, "te4-keybindings-table.png");
         keyBindingsTable.recycle();
 
-        tapScreen(instrumentation, screenWidth, screenHeight, 0.52f, 0.41f);
+        sendTouchKey(activity, SDLK_HOME);
+        sendTouchKey(activity, SDLK_DOWN);
+        sendTouchKey(activity, SDLK_RIGHT);
         sendTouchKey(activity, SDLK_RETURN);
         SystemClock.sleep(1500);
         Bitmap keyBindingCaptureDialog = instrumentation.getUiAutomation().takeScreenshot();
