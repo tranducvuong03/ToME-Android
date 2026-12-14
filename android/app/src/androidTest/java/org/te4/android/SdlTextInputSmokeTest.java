@@ -179,6 +179,9 @@ public final class SdlTextInputSmokeTest {
 
         String logBefore = readPublicLog(context);
         sendTouchKey(activity, 27);
+        SystemClock.sleep(1000);
+        sendTouchKey(activity, 27);
+        SystemClock.sleep(1000);
         saveUiScreenshot(context, instrumentation, "te4-game-menu.png");
         for (int i = 0; i < 7; i++) sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RETURN);
