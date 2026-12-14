@@ -165,14 +165,17 @@ public final class SdlTextInputSmokeTest {
         saveUiScreenshot(context, instrumentation, "te4-game-menu.png");
         for (int i = 0; i < 7; i++) sendTouchKey(activity, SDLK_DOWN);
         sendTouchKey(activity, SDLK_RETURN);
-        SystemClock.sleep(1000);
-        saveUiScreenshot(context, instrumentation, "te4-keybindings-table.png");
-        sendTouchKey(activity, SDLK_HOME);
-        sendTouchKey(activity, SDLK_DOWN);
-        sendTouchKey(activity, SDLK_RIGHT);
-        sendTouchKey(activity, SDLK_RETURN);
-        SystemClock.sleep(500);
+        SystemClock.sleep(1500);
 
+        Bitmap keyBindingsTable = instrumentation.getUiAutomation().takeScreenshot();
+        assertNotNull(keyBindingsTable);
+        int screenWidth = keyBindingsTable.getWidth();
+        int screenHeight = keyBindingsTable.getHeight();
+        saveScreenshot(context, keyBindingsTable, "te4-keybindings-table.png");
+        keyBindingsTable.recycle();
+
+        tapScreen(instrumentation, screenWidth, screenHeight, 0.52f, 0.45f);
+        SystemClock.sleep(1500);
         Bitmap keyBindingCaptureDialog = instrumentation.getUiAutomation().takeScreenshot();
         assertNotNull(keyBindingCaptureDialog);
         saveScreenshot(context, keyBindingCaptureDialog, "te4-keybindings-capture-dialog.png");

@@ -115,14 +115,13 @@ for character, mapped in pairs(mobileTextKeys) do
 	if mapped[3] then shiftedMobileTextKeys[mapped[1]] = character end
 end
 
-local function getMobileTextKey(sym, unicode)
+local function getMobileTextKey(unicode)
 	if type(unicode) ~= "string" or #unicode ~= 1 then return nil end
-	local mapped = mobileTextKeys[unicode]
-	if mapped and (sym == 0 or sym == mapped[1]) then return mapped end
+	return mobileTextKeys[unicode]
 end
 
 function KeyBind:makeKeyString(sym, ctrl, shift, alt, meta, unicode, key)
-	local mapped = getMobileTextKey(sym, unicode)
+	local mapped = getMobileTextKey(unicode)
 	local character = mapped and mapped[3] and unicode
 		or shift and shiftedMobileTextKeys[sym]
 	if character and not ctrl and not alt and not meta then
@@ -137,7 +136,7 @@ function KeyBind:makeKeyString(sym, ctrl, shift, alt, meta, unicode, key)
 end
 
 function KeyBind:receiveKey(sym, ctrl, shift, alt, meta, unicode, isup, key, ismouse)
-	local mapped = getMobileTextKey(sym, unicode)
+	local mapped = getMobileTextKey(unicode)
 	if mapped then
 		return originalReceiveKey(self, mapped[1], ctrl, mapped[3], alt, meta,
 			nil, isup, mapped[2], false)
