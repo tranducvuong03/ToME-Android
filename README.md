@@ -30,7 +30,7 @@ Upstream: https://te4.org/download
 | Control | Effect |
 |---|---|
 | 8-direction pad | Move in the selected direction; diagonal directions use the numpad movement keys. Hold to repeat. |
-| `↵` at the center of the pad | Send Enter to confirm in menus. |
+| `↵` at the center of the pad | Send Enter to confirm in menus. Change levels while standing on stairs. |
 | Hold the pad's center for half a second, then drag | Reposition the pad. Release to save its position for future launches. |
 | `PAD` | Show or hide the eight-way pad; the visibility choice is saved. |
 | `TOOLS` | Expand or collapse the `BAR`, `PAD`, and `MOUSE` visibility controls. The menu is collapsed by default. |
@@ -40,7 +40,7 @@ Upstream: https://te4.org/download
 | `LEFT`, `RIGHT` | Send separate left- and right-mouse clicks at the current game cursor position. |
 | `MOUSE` | Show or hide both mouse buttons together. |
 | Hold a fixed key without dragging | Show its assigned game action; fixed keys cannot be deleted. |
-| Shortcut bar | Shows up to 10 game keys at a time; swipe left or right to reach the rest. |
+| Shortcut bar | Shows up to 8 game keys at a time; swipe left or right to reach the rest. |
 | `BAR` | Show or hide the shortcut bar. |
 | `SAVE` | Open the save folder options; shown only in the main menu. |
 | `ADDONS` | Open the add-ons folder/import options; shown only in the main menu. |
