@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.MediaStore;
+import android.view.InputDevice;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -508,6 +509,7 @@ public final class SdlTextInputSmokeTest {
 
         android.view.MotionEvent down = android.view.MotionEvent.obtain(
                 downTime, downTime, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        down.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try {
             assertTrue(automation.injectInputEvent(down, true));
         } finally {
@@ -517,6 +519,7 @@ public final class SdlTextInputSmokeTest {
         long upTime = SystemClock.uptimeMillis();
         android.view.MotionEvent up = android.view.MotionEvent.obtain(
                 downTime, upTime, android.view.MotionEvent.ACTION_UP, x, y, 0);
+        up.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try {
             assertTrue(automation.injectInputEvent(up, true));
         } finally {
