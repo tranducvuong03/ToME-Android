@@ -74,13 +74,16 @@ jobs:
 
       - name: Verify APK
         run: |
-          apk=$(find android/app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
-          test -n "$apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-          echo "APK: $apk"
+          apk_dir=android/app/build/outputs/apk/debug
+          apk="$apk_dir/app-debug.apk"
+          named_apk="$apk_dir/tome-1-7-6.apk"
+          test -f "$apk"
+          mv "$apk" "$named_apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$named_apk"
+          echo "APK: $named_apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: tome-android-arm64
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/debug/tome-1-7-6.apk
           if-no-files-found: error
