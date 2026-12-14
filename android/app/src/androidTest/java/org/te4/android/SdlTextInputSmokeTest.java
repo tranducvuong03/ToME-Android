@@ -7,11 +7,13 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
@@ -159,6 +161,11 @@ public final class SdlTextInputSmokeTest {
             final android.app.Instrumentation instrumentation,
             final TE4Activity activity, Context context) throws Exception {
         SystemClock.sleep(3000);
+        Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
+        textEditField.setAccessible(true);
+        final View textEdit = (View) textEditField.get(null);
+        assertNotNull("SDL did not create its text input view", textEdit);
+        hideSoftKeyboard(instrumentation, activity, textEdit);
 
         String logBefore = readPublicLog(context);
         sendTouchKey(activity, 27);
@@ -188,10 +195,6 @@ public final class SdlTextInputSmokeTest {
                 SDLActivity.showTextInput(0, 0, 1, 1);
             }
         });
-        Field textEditField = SDLActivity.class.getDeclaredField("mTextEdit");
-        textEditField.setAccessible(true);
-        final View textEdit = (View) textEditField.get(null);
-        assertNotNull("SDL did not create its text input view", textEdit);
         final InputConnection[] connection = new InputConnection[1];
         instrumentation.runOnMainSync(new Runnable() {
             @Override
@@ -211,17 +214,7 @@ public final class SdlTextInputSmokeTest {
         SystemClock.sleep(1000);
         assertTrue("SDL processed < without the Shift modifier",
                 waitForShiftedCommaEvent(context));
-        instrumentation.runOnMainSync(new Runnable() {
-            @Override
-            public void run() {
-                activity.setTouchTextInput(false);
-                InputMethodManager inputMethodManager =
-                        (InputMethodManager) activity.getSystemService(
-                                Context.INPUT_METHOD_SERVICE);
-                assertNotNull(inputMethodManager);
-                inputMethodManager.hideSoftInputFromWindow(textEdit.getWindowToken(), 0);
-            }
-        });
+        hideSoftKeyboard(instrumentation, activity, textEdit);
 
         String logAfterBinding = waitForKeyBindingLog(context, logBefore);
         String newLog = logAfterBinding.substring(Math.min(logBefore.length(),
@@ -243,6 +236,43 @@ public final class SdlTextInputSmokeTest {
                 ".t-engine/4.0/tome/keybinds2.cfg");
         assertTrue("Key Bindings did not save the new binding", remapFile.isFile());
         assertTrue("Saved binding does not preserve <", readUtf8(remapFile).contains("uni:<"));
+    }
+
+    private static void hideSoftKeyboard(
+            final android.app.Instrumentation instrumentation,
+            final TE4Activity activity, final View textEdit) {
+        instrumentation.runOnMainSync(new Runnable() {
+            @Override
+            public void run() {
+                activity.setTouchTextInput(false);
+                InputMethodManager inputMethodManager =
+                        (InputMethodManager) activity.getSystemService(
+                                Context.INPUT_METHOD_SERVICE);
+                assertNotNull(inputMethodManager);
+                inputMethodManager.hideSoftInputFromWindow(textEdit.getWindowToken(), 0);
+            }
+        });
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            SystemClock.sleep(750);
+            return;
+        }
+
+        long deadline = SystemClock.uptimeMillis() + 5000;
+        final boolean[] imeVisible = new boolean[1];
+        while (SystemClock.uptimeMillis() < deadline) {
+            instrumentation.runOnMainSync(new Runnable() {
+                @Override
+                public void run() {
+                    WindowInsets insets = activity.getWindow().getDecorView()
+                            .getRootWindowInsets();
+                    imeVisible[0] = insets != null && insets.isVisible(WindowInsets.Type.ime());
+                }
+            });
+            if (!imeVisible[0]) return;
+            SystemClock.sleep(100);
+        }
+        assertFalse("Android soft keyboard did not close", imeVisible[0]);
     }
 
     private static void verifyTouchControls(
