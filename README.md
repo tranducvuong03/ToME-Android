@@ -3,7 +3,23 @@
 Unofficial Android build and touch-control port for Tales of Maj'Eyal (T-Engine 4).
 
 > [!WARNING]
-> Please wait **10-20 seconds** for the game to fully load when entering the main menu.
+> Please wait **10-20 seconds** for the game to fully load when entering the main menu.  
+> *Note: I currently don't know how to fix this issue yet.*
+>
+> <table>
+>   <tr>
+>     <td align="center" width="42%">
+>       <img width="2400" height="1080" alt="image" src="https://github.com/user-attachments/assets/ae1e6b85-8d23-4bec-8611-377b43174676" />
+>     </td>
+>     <td align="center" width="16%">
+>       <b>10–20s</b><br />
+>       &#8594;
+>     </td>
+>     <td align="center" width="42%">
+>       <img width="2400" height="1080" alt="image" src="https://github.com/user-attachments/assets/eedcdffa-2911-4547-9cee-1b900e6d3850" />
+>     </td>
+>   </tr>
+> </table>
 
 Upstream: https://te4.org/download
 
