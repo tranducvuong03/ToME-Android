@@ -11,6 +11,11 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import java.io.InputStream;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -26,7 +31,7 @@ public final class GameDataInstallerUpdateTest {
         assertTrue(filesDirectory.mkdir());
 
         try {
-            File previousMarker = new File(filesDirectory, ".te4-game-archives-update-v8");
+            File previousMarker = new File(filesDirectory, ".te4-game-archives-update-v13");
             assertTrue(previousMarker.createNewFile());
 
             Context isolatedContext = new ContextWrapper(baseContext) {
@@ -46,6 +51,21 @@ public final class GameDataInstallerUpdateTest {
             File bootAddon = new File(filesDirectory, "game/addons/boot-android-keyboard.teaa");
             assertTrue(bootAddon.isFile());
             assertTrue(bootAddon.length() > 0);
+            try (ZipFile archive = new ZipFile(bootAddon)) {
+                ZipEntry init = archive.getEntry("init.lua");
+                assertTrue(init != null);
+                try (InputStream input = archive.getInputStream(init)) {
+                    byte[] contents = new byte[(int) init.getSize()];
+                    int offset = 0;
+                    while (offset < contents.length) {
+                        int count = input.read(contents, offset, contents.length - offset);
+                        assertTrue(count > 0);
+                        offset += count;
+                    }
+                    String metadata = new String(contents, StandardCharsets.UTF_8);
+                    assertTrue(metadata.contains("weight = 100"));
+                }
+            }
         } finally {
             deleteRecursively(filesDirectory);
         }
